@@ -88,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--allow-partial", action="store_true")
     ap.add_argument("--out", type=Path, help="記事 JSON の書き出し先")
     ap.add_argument("--recap-out", type=Path, help="集計 JSON の書き出し先")
+    ap.add_argument("--prompt-out", type=Path, help="生成イラストのプロンプト（JSON: facts/prompt/alt）の書き出し先")
     ap.add_argument("--publish", action="store_true", help="wavehack-api に公開を依頼する")
     ap.add_argument("--illustrate-cmd", help="記事 JSON のパスを最後の引数に付けて呼ぶコマンド（Mac 用）")
     a = ap.parse_args(argv)
@@ -120,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
     if a.recap_out:
         a.recap_out.parent.mkdir(parents=True, exist_ok=True)
         a.recap_out.write_text(nw.recap_to_json(recap), encoding="utf-8")
+    if a.prompt_out:
+        a.prompt_out.parent.mkdir(parents=True, exist_ok=True)
+        a.prompt_out.write_text(json.dumps(nw.illustration_prompt(recap), ensure_ascii=False, indent=1), encoding="utf-8")
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(article, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -156,6 +156,18 @@ class AggregateAndArticleTest(unittest.TestCase):
         self.assertEqual(nw.check_numbers(art, recap), [])
 
 
+class IllustrationPromptTest(unittest.TestCase):
+    def test_prompt_from_best_day(self):
+        recap = nw.aggregate(nw.load_week(getter(week_docs()), START))
+        p = nw.illustration_prompt(recap)
+        self.assertIn("woodblock", p["prompt"])
+        self.assertIn("NOT a photograph", p["prompt"])
+        self.assertIn("no recognizable people", p["prompt"])
+        self.assertIn("late autumn", p["prompt"])
+        self.assertTrue(p["alt"].startswith("版画風のイラスト。秋"))
+        self.assertIn("25日（水）", p["facts"][0])
+
+
 class CliTest(unittest.TestCase):
     def test_local_run_writes_article(self):
         docs = week_docs()

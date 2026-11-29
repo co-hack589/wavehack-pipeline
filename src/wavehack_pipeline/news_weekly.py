@@ -536,5 +536,74 @@ def check_numbers(article: dict, recap: dict) -> list[str]:
     return bad
 
 
+# ============================================================
+# 生成イラストのプロンプト（news_plan.md 7-2b。運営者の Mac の codex で作る）
+# ============================================================
+def _size_words(m: Optional[float]) -> str:
+    if m is None:
+        return "about waist-high"
+    if m < 0.5:
+        return "small, about knee-high"
+    if m < 0.9:
+        return "about waist-high"
+    if m < 1.3:
+        return "about chest-high"
+    return "about head-high"
+
+
+_WIND_WORDS = {
+    "オフショア": "Offshore wind: light spray blowing back off the wave crests toward the sea; the wave faces are smooth and glassy.",
+    "サイドオフ": "Light cross-offshore wind: a little spray drifting sideways off the crests; the faces are mostly clean.",
+    "サイド": "Cross-shore wind: some texture on the water.",
+    "サイドオン": "Light onshore breeze: some ripples and texture on the wave faces.",
+    "オンショア": "Onshore wind: choppy, textured sea surface with whitecaps.",
+}
+
+
+def _time_words(hour: int) -> str:
+    if hour < 9:
+        return "in the soft light of early morning"
+    if hour < 15:
+        return "in bright midday light"
+    return "in warm late-afternoon light"
+
+
+def _season_words(month: int) -> str:
+    return {12: "early winter", 1: "midwinter", 2: "late winter", 3: "early spring", 4: "spring", 5: "late spring",
+            6: "early summer", 7: "summer", 8: "late summer", 9: "early autumn", 10: "autumn",
+            11: "late autumn"}[month]
+
+
+def illustration_prompt(recap: dict) -> dict:
+    """集計から、版画風イラストの英語プロンプトと、そのもとにした事実（日本語）を作る。
+    実在の選手・ブランド・ロゴ・地名の分かる建物は描かせない。人物は遠くの小さな影だけ。"""
+    avail = [d for d in recap["national_daily"] if d["available"] and d["top"]]
+    widest = max(avail, key=lambda d: (d["points_good"], d["date"]))
+    t = widest["top"]
+    dd = _date_of(widest["date"])
+    hour = int((t.get("best_time") or "11:00")[:2])
+    facts = [
+        f"{dlabel(dd)}が全国{widest['points_with_data']}地点のうち{widest['points_good']}地点で{GOOD}点以上。いちばん広く良かった日",
+        f"その日の最高は{t['area']}・{t['point_name']} {t['best_score']}点 {hour}時、"
+        f"波{t.get('wave_m')}m・周期{t.get('period_s')}秒・{t.get('wind_label') or '風の向きは不明'}",
+        f"季節は{dd.month}月",
+    ]
+    period = t.get("period_s") or 8
+    swell = "long-period, well organized" if period >= 9 else "medium-period, fairly organized" if period >= 7 else "short-period, a bit disorganized"
+    wind = _WIND_WORDS.get(t.get("wind_label") or "", "Light wind.")
+    prompt = "\n".join([
+        "A bright, cheerful illustration in the style of a modern Japanese woodblock print (flat color areas, visible paper texture, clean outlines), clearly NOT a photograph.",
+        f"Scene: a long sandy beach on the coast of Japan on a clear {_season_words(dd.month)} day, {_time_words(hour)}.",
+        f"Evenly spaced lines of swell ({_size_words(t.get('wave_m'))} waves, {swell}) roll in toward the shore and peel cleanly.",
+        wind,
+        "Two or three tiny surfers far away in the lineup, seen as small simple shapes with no faces or details.",
+        "Bright, airy color palette (sky blue, turquoise, navy, sand, white).",
+        "Wide landscape composition (about 1.9:1), horizon in the upper third, waves as the main subject.",
+        "No text, no letters, no logos, no brands, no flags, no recognizable people, no real landmarks or buildings.",
+    ])
+    season_ja = "冬" if dd.month in (12, 1, 2) else "春" if dd.month <= 5 else "夏" if dd.month <= 8 else "秋"
+    return {"facts": facts, "prompt": prompt, "alt": f"版画風のイラスト。{season_ja}の晴れた浜に、うねりの線が並んで届いている"}
+
+
 def recap_to_json(recap: dict) -> str:
     return json.dumps(recap, ensure_ascii=False, indent=1)
