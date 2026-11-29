@@ -8,6 +8,7 @@
 
 環境変数（/Users/takeda.toi/secret/wavehack/instagram.env）:
   IG_USER_ID / IG_ACCESS_TOKEN（Facebook ページのアクセストークン）/ IG_API_VERSION（既定 v26.0）
+  FB_PAGE_TOKEN / FB_REELS_ENABLED — Instagram に出せたら同じ動画・キャプションを Facebook ページにも出す（social/fb_reels.py）
 
 使い方:
   python reel/publish_reels.py --data reel_data.json --video-dir videos/ [--interval-min 15] [--dry-run] [ポイント名 ...]
@@ -27,6 +28,8 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "social"))
+import fb_reels  # noqa: E402
 from narration_scenes import size_words, surf_m  # noqa: E402
 
 DAYJ = {"sat": "土", "sun": "日"}
@@ -224,9 +227,10 @@ def main() -> int:
             failed.append(P["name"])
             continue
         print(P["name"], "published", media_id, time.strftime("%H:%M"), flush=True)
+        fb_id = fb_reels.crosspost(a.video_dir / f"{P['name']}.mp4", text)  # 失敗しても警告だけ
         if a.log:
             with a.log.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"name": P["name"], "media_id": media_id, "saturday": data["saturday"],
+                f.write(json.dumps({"name": P["name"], "media_id": media_id, "fb_video_id": fb_id, "saturday": data["saturday"],
                                     "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}, ensure_ascii=False) + "\n")
     if failed:
         print("投稿できなかったポイント:", " ".join(failed), flush=True)

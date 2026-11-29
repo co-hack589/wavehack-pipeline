@@ -9,9 +9,11 @@ name: weekly-reel
 #   CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN — daily-update と共通（R2 読み取り）
 #   GEMINI_API_KEY                               — ナレーション（Gemini TTS）
 #   IG_USER_ID / IG_ACCESS_TOKEN                 — Instagram ビジネスアカウント ID / Facebook ページトークン
+#   FB_PAGE_TOKEN                                — Facebook ページ「Wave Hack」にも同じリールを出す（任意）
 # Gemini 無料枠（1日約21回）が尽きた地点は Cloud TTS（Chirp 3 HD Autonoe）で作る。Workload Identity 連携でキーなし認証（GCP wavehack-501114 / SA reel-tts、このリポジトリからのみ利用可）。
 # 任意の Variables:
 #   WEEKLY_REEL_ENABLED — 'true' のときだけ schedule 実行で投稿（停止スイッチ）
+#   FB_REELS_ENABLED    — 'true' のときだけ Facebook ページにも投稿（weekly-reel / edu-series 共通）
 #
 # ジョブ構成: build（動画生成）→ hold（19:00 まで待つ前半）→ publish（残りを待って 19:00 から投稿）。
 #   GitHub の定期実行は数時間遅れることがあるため（10/8 は7時間、10/15 は5時間）、朝から何度も起動して
@@ -212,6 +214,10 @@ jobs:
 
       - name: Publish reels (19:00〜 15分おき)
         if: steps.wait.outputs.publish == 'true'
+        env:
+          # Instagram に出せた地点は Facebook ページにもリールで出す（失敗は警告だけ。FB_REELS_ENABLED='true' のときだけ）
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_REELS_ENABLED: ${{ vars.FB_REELS_ENABLED }}
         run: |
           python3 reel/publish_reels.py --data "$WORK/reel_data.json" --video-dir "$WORK/videos" \
             --cover-dir "$WORK/covers" --interval-min 15 --log "$WORK/published.jsonl" ${{ needs.build.outputs.pending }}

@@ -12,6 +12,7 @@
 第1弾（edu/episodes/ep01〜10.json）は手本として残す。番号順に選ぶ仕組み（旧 --pick）は再投稿を防ぐため廃止した。
 キャプションは ep*.json の caption から組み立てる。同じ1行目の投稿があれば投稿せず、その投稿を記録する。
 環境変数: IG_USER_ID / IG_ACCESS_TOKEN / WAVEHACK_API_URL / WAVEHACK_CRON_SECRET
+  FB_PAGE_TOKEN / FB_REELS_ENABLED — Instagram に出せたら同じ動画・キャプションを Facebook ページにも出す（social/fb_reels.py）
   SLACK_BOT_TOKEN — あれば予告のあと、予告と同じスレッドに mp4 を直接上げる（Slack 内で再生できる。無い・失敗ならリンクのみ）
   EDU_PREVIEW_MODE — run（既定。GitHub Actions の実行ページ＝動画の artifact）/ r2（R2 social/ に mp4 を置き
                      https://wavehack.surf/api/social/<file> で配信。フロントの /api/social が mp4 に対応してから使う）
@@ -31,6 +32,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "reel"))
 sys.path.insert(0, str(HERE.parent / "social"))
+import fb_reels  # noqa: E402
 from slack_files import share_video  # noqa: E402
 from social_api import SocialApi  # noqa: E402
 from publish_reels import COVER_BASE_URL, IG, publish_story  # noqa: E402
@@ -235,6 +237,7 @@ def do_publish(api: SocialApi, ig: IG, idea_id: str, ep: dict, video: Path, thum
     if found:
         print("投稿済みのためスキップ（記録だけする）:", head)
         api.posted(idea_id, *found)
+        fb_reels.crosspost(video, text)  # 前回 Instagram の後で止まっていた分（Facebook 側も投稿済みなら何もしない）
         return "recorded"
     try:
         media_id = publish(ig, video, text, thumb_ms,
@@ -263,6 +266,7 @@ def do_publish(api: SocialApi, ig: IG, idea_id: str, ep: dict, video: Path, thum
                 raise
             time.sleep(60)
     print("published", media_id, permalink, time.strftime("%H:%M"), flush=True)
+    fb_reels.crosspost(video, text)  # 失敗しても警告だけ（Instagram の結果は変えない）
     return "published"
 
 
