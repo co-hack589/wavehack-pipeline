@@ -15,8 +15,10 @@ name: edu-series
 #          WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（morning-notifications と共通）
 #          SLACK_BOT_TOKEN（失敗通知と共通。予告の動画を Slack のスレッドに直接上げる。files:write が要る）
 #          FB_PAGE_TOKEN（任意。Facebook ページ「Wave Hack」にも同じリールを出す）
+#          THREADS_ACCESS_TOKEN（任意。Threads @wavehack_jp にも同じ動画を出す）
 # Variables: EDU_SERIES_ENABLED — 'true' のときだけ schedule 実行で投稿（停止スイッチ）
 #            FB_REELS_ENABLED — 'true' のときだけ Facebook ページにも投稿（weekly-reel と共通）
+#            THREADS_ENABLED — 'true' のときだけ Threads にも投稿（weekly-reel と共通）
 #            EDU_PREVIEW_MODE — 予告の動画 URL。run（既定: この実行のページ＝artifact）/ r2（/api/social が mp4 に対応してから）
 # GitHub の定期実行は数時間遅れることがあるため（10/18 は約4時間）、朝 9:17 から起動して早めに動画を作っておく。
 #   ジョブ構成: build（動画生成）→ hold（18:00 まで待つ前半）→ publish（残りを待って投稿）。1ジョブは最長6時間のため分割。
@@ -189,6 +191,11 @@ jobs:
           # Instagram に出せたら Facebook ページにもリールで出す（失敗は警告だけ。FB_REELS_ENABLED='true' のときだけ）
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           FB_REELS_ENABLED: ${{ vars.FB_REELS_ENABLED }}
+          # 同じく Threads（@wavehack_jp）にも出す（失敗は警告だけ。THREADS_ENABLED='true' のときだけ。動画は R2 経由の公開 URL）
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          THREADS_ENABLED: ${{ vars.THREADS_ENABLED }}
+          # FB / Threads が再試行後も失敗したら #wave-hack-instagram に知らせる
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
         run: >-
           python3 edu/publish_edu.py --id "${{ needs.build.outputs.id }}" --ep "edu/out/${{ needs.build.outputs.name }}.json"
           --video "edu/out/${{ needs.build.outputs.name }}.mp4" --story edu/out/story.jpg

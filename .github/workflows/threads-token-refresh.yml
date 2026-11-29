@@ -1,0 +1,76 @@
+name: threads-token-refresh
+
+# ---------------------------------------------------------------------------
+# 週1回、Threads の長期トークン（60日で失効）を延長し、Secret THREADS_ACCESS_TOKEN を新しい値に置き換える。
+#   GET graph.threads.net/refresh_access_token?grant_type=th_refresh_token（social/threads_posts.py refresh）
+#   → gh secret set THREADS_ACCESS_TOKEN（GITHUB_TOKEN では Secret を書けないので PAT を使う）
+#
+# Secrets:
+#   THREADS_ACCESS_TOKEN — 延長するトークン。無ければ何もしない
+#   GH_SECRETS_PAT       — このリポジトリの Secrets を書ける PAT（fine-grained: Repository access = wavehack-pipeline のみ、
+#                          Permissions = Secrets: Read and write）。無ければ延長せず Slack に警告だけ出す
+#   SLACK_BOT_TOKEN      — 失敗・警告の通知（#wave-hack-error）
+# トークンの値は ::add-mask:: で伏せ、ファイル（権限 600）経由で gh に渡し、終わったら消す。ログには出さない。
+# ---------------------------------------------------------------------------
+
+on:
+  schedule:
+    - cron: '23 1 * * 1'  # 毎週月曜 JST 10:23
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: threads-token-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+      HAS_PAT: ${{ secrets.GH_SECRETS_PAT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check prerequisites
+        id: pre
+        run: |
+          if [ -z "$THREADS_ACCESS_TOKEN" ]; then
+            echo "THREADS_ACCESS_TOKEN が無いので何もしない"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_PAT" != "true" ]; then
+            echo "::warning::GH_SECRETS_PAT が無いため Threads トークンを延長できない（Secret を書き換えられない）"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "nopat=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Refresh token and update secret
+        id: refresh
+        if: steps.pre.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$THREADS_ACCESS_TOKEN"
+          F="$RUNNER_TEMP/threads_token"
+          trap 'rm -f "$F"' EXIT
+          python3 social/threads_posts.py refresh --out "$F"
+          gh secret set THREADS_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY" < "$F"
+          echo "Secret THREADS_ACCESS_TOKEN を更新した"
+
+      - uses: ./.github/actions/slack-alert
+        if: steps.pre.outputs.nopat == 'true'
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "Threads トークンを延長できません（Secret GH_SECRETS_PAT が未設定）。60日で失効し Threads への投稿が止まります"
+
+      - uses: ./.github/actions/slack-alert
+        if: failure()
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "Threads トークンの延長 (threads-token-refresh) が失敗しました。失効すると Threads への投稿が止まります"

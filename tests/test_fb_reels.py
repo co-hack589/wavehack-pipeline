@@ -85,8 +85,11 @@ class FBReelsTests(unittest.TestCase):
 
     def run_crosspost(self, graph, env=ENV):
         out = io.StringIO()
+        self.notes, self.sleeps = [], []
         with patch.dict(os.environ, env), patch.object(F.urllib.request, "urlopen", graph), \
-                patch.object(F.time, "sleep", lambda s: None), contextlib.redirect_stdout(out):
+                patch.object(F.time, "sleep", self.sleeps.append), \
+                patch.object(F.slack_files, "notify", lambda t, **k: self.notes.append(t) or True), \
+                contextlib.redirect_stdout(out):
             r = F.crosspost(self.video, self.text)
         return r, out.getvalue()
 
@@ -142,19 +145,45 @@ class FBReelsTests(unittest.TestCase):
         self.assertEqual(r, "vid42")
         self.assertEqual(sum(1 for c in g.posts() if b"upload_phase=start" in c["data"]), 3)
 
-    def test_4xx_is_not_retried_and_never_raises(self):
+    def test_4xx_is_retried_once_after_wait(self):
+        # API 呼び出し単位では 4xx を再試行しないが、crosspost 全体は 60秒待って1回だけやり直す
         g = FakeGraph(fail=[None, http_error(400)])
         r, log = self.run_crosspost(g)
-        self.assertIsNone(r)
-        self.assertEqual(len(g.posts()), 1)
+        self.assertEqual(r, "vid42")
+        self.assertIn(F.RETRY_AFTER_SEC, self.sleeps)
+        self.assertEqual(sum(1 for c in g.posts() if b"upload_phase=start" in c["data"]), 2)
+        self.assertEqual(sum(1 for c in g.calls if c["method"] == "GET"), 2)  # やり直しの前にも投稿済みか確かめる
         self.assertIn("::warning::", log)
+        self.assertEqual(self.notes, [])
 
-    def test_gives_up_after_three_5xx(self):
-        g = FakeGraph(fail=[http_error(500)] * 3)
+    def test_retry_skips_when_first_attempt_actually_published(self):
+        # 1回目の finish が応答だけ失敗して実は公開されていた → やり直しの前の確認で気づき、二重投稿しない
+        g = FakeGraph()
+        orig = g.__call__
+
+        def flaky(req, timeout=None):
+            res = orig(req, timeout)
+            if b"upload_phase=finish" in (req.data or b"") and len(g.reels) == 1:
+                raise http_error(400)
+            return res
+        r, _ = self.run_crosspost(flaky)
+        self.assertEqual(r, "posted")
+        self.assertEqual(len(g.reels), 1)
+        self.assertEqual(self.notes, [])
+
+    def test_gives_up_after_retry_and_notifies_slack(self):
+        g = FakeGraph(fail=[http_error(500)] * 6)  # 1回目（3回試行）・やり直し（3回試行）とも GET で落ちる
         r, log = self.run_crosspost(g)
         self.assertIsNone(r)
-        self.assertEqual(len(g.calls), 3)
+        self.assertEqual(len(g.calls), 6)
         self.assertIn("Instagram は続行", log)
+        self.assertEqual(len(self.notes), 1)
+        self.assertTrue(self.notes[0].startswith("FB投稿失敗: " + self.text.split("\n")[0] + " / "))
+        self.assertNotIn(TOKEN, self.notes[0])
+
+    def test_disabled_does_not_notify(self):
+        self.run_crosspost(FakeGraph(), {**ENV, "FB_REELS_ENABLED": ""})
+        self.assertEqual(self.notes, [])
 
 
 class WeeklyReelIntegrationTests(unittest.TestCase):
@@ -253,8 +282,9 @@ class EduIntegrationTests(unittest.TestCase):
 
     def test_fb_down_keeps_published(self):
         api, P = self.make()
-        g = FakeGraph(fail=[http_error(500)] * 3)
+        g = FakeGraph(fail=[http_error(500)] * 6)
         with patch.dict(os.environ, ENV), patch.object(F.urllib.request, "urlopen", g), patch.object(F.time, "sleep", lambda s: None), \
+                patch.object(F.slack_files, "notify", lambda t, **k: True), \
                 patch.object(P, "recent_media", lambda ig, limit=100: []), patch.object(P, "publish", lambda *a, **k: "m1"), \
                 contextlib.redirect_stdout(io.StringIO()):
             class IG:

@@ -14,6 +14,7 @@ Facebook ページのリール投稿（Video API / Reels Publishing）:
 
 Facebook 側の失敗で Instagram の流れを止めないよう、crosspost() は例外を投げず警告を出すだけにする。
 同じ動画を2回出さないよう、ページの最近のリールの description 1行目と照らしてから出す。
+失敗したら60秒待って1回だけ再試行し、それでも駄目なら Slack #wave-hack-instagram に通知する（SLACK_BOT_TOKEN）。
 """
 from __future__ import annotations
 
@@ -23,10 +24,15 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import slack_files  # noqa: E402
 
 DEFAULT_PAGE_ID = "1340551445812528"
 RETRY_WAITS = (30, 90)  # 5xx・通信断・タイムアウトのときの待ち（3回まで試す）
+RETRY_AFTER_SEC = 60  # crosspost 全体が失敗したとき、もう1回試すまでの待ち
 
 
 class FBError(Exception):
@@ -96,23 +102,33 @@ class FBReels:
         return str(vid)
 
 
+def _sanitized(e: Exception) -> str:
+    msg = str(e)
+    tok = os.environ.get("FB_PAGE_TOKEN", "").strip()
+    return msg.replace(tok, "***") if tok else msg
+
+
 def crosspost(video: Path, text: str) -> str | None:
-    """Facebook ページにも出す。投稿した video_id / 既に出ていれば "posted" / しなかった・失敗なら None。例外は投げない。"""
+    """Facebook ページにも出す。投稿した video_id / 既に出ていれば "posted" / しなかった・失敗なら None。例外は投げない。
+    失敗したら RETRY_AFTER_SEC 待ってもう1回だけ試す（その前にも投稿済みかを確かめ、二重投稿しない）。
+    それでも失敗したら Slack #wave-hack-instagram に知らせる。"""
     if not enabled():
         return None
-    try:
-        fb = FBReels()
-        head = first_line(text)
-        if head and head in fb.recent_heads():
-            print("Facebook は投稿済みのためスキップ:", head, flush=True)
-            return "posted"
-        vid = fb.publish_reel(Path(video), text)
-        print("Facebook published", vid, time.strftime("%H:%M"), flush=True)
-        return vid
-    except Exception as e:  # noqa: BLE001  Facebook の失敗で Instagram の流れを止めない
-        msg = str(e)
-        tok = os.environ.get("FB_PAGE_TOKEN", "").strip()
-        if tok:
-            msg = msg.replace(tok, "***")
-        print("::warning::Facebook へのリール投稿に失敗（Instagram は続行）:", msg[:300], flush=True)
-        return None
+    head = first_line(text)
+    reason = ""
+    for attempt in (1, 2):
+        try:
+            fb = FBReels()
+            if head and head in fb.recent_heads():
+                print("Facebook は投稿済みのためスキップ:", head, flush=True)
+                return "posted"
+            vid = fb.publish_reel(Path(video), text)
+            print("Facebook published", vid, time.strftime("%H:%M"), flush=True)
+            return vid
+        except Exception as e:  # noqa: BLE001  Facebook の失敗で Instagram の流れを止めない
+            reason = _sanitized(e)[:300]
+            print(f"::warning::Facebook へのリール投稿に失敗（{attempt}/2、Instagram は続行）:", reason, flush=True)
+            if attempt == 1:
+                time.sleep(RETRY_AFTER_SEC)
+    slack_files.notify(f"FB投稿失敗: {head} / {reason}")
+    return None

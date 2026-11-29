@@ -87,3 +87,20 @@ def share_video(video: Path, channel: str | None, thread_ts: str | None, title: 
         return False
     print(f"Slack に動画を上げた: {path.name}（{path.stat().st_size // 1024} KB）", flush=True)
     return True
+
+
+INSTAGRAM_CHANNEL = "C0CHT8PFG7Q"  # #wave-hack-instagram（SNS 投稿の知らせ）
+
+
+def notify(text: str, channel: str = INSTAGRAM_CHANNEL, token: str | None = None) -> bool:
+    """Slack に1行知らせる（chat.postMessage）。トークンが無い・失敗したら False（呼び出し側は続行する）。"""
+    token = (token if token is not None else os.environ.get("SLACK_BOT_TOKEN", "")).strip()
+    if not token:
+        print("Slack に通知しない（SLACK_BOT_TOKEN なし）:", text[:200], flush=True)
+        return False
+    try:
+        _call(token, "chat.postMessage", {"channel": channel, "text": text}, timeout=20)
+    except Exception as e:  # noqa: BLE001  通知の失敗で投稿の流れを止めない
+        print("::warning::Slack への通知に失敗:", str(e).replace(token, "***")[:200], flush=True)
+        return False
+    return True
