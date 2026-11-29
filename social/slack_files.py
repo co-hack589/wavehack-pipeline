@@ -90,16 +90,32 @@ def share_video(video: Path, channel: str | None, thread_ts: str | None, title: 
 
 
 INSTAGRAM_CHANNEL = "C0CHT8PFG7Q"  # #wave-hack-instagram（SNS 投稿の知らせ）
+# 通知は運営者（竹田さん）にメンションする。wavehack-api の lib/slack-mention.ts と同じ既定値
+DEFAULT_OWNER_MENTION_ID = "U0BF56SAFQV"
+
+
+def owner_mention() -> str:
+    """`<@U...>`。SLACK_OWNER_MENTION_ID → SLACK_ALERT_MENTION_ID → 既定の順で決める。"""
+    uid = (os.environ.get("SLACK_OWNER_MENTION_ID", "").strip()
+           or os.environ.get("SLACK_ALERT_MENTION_ID", "").strip()
+           or DEFAULT_OWNER_MENTION_ID)
+    return f"<@{uid}>"
+
+
+def with_owner_mention(text: str) -> str:
+    """先頭に運営者メンションを付ける。既に入っていればそのまま（二重メンション防止）。"""
+    tag = owner_mention()
+    return text if tag in text else f"{tag} {text}"
 
 
 def notify(text: str, channel: str = INSTAGRAM_CHANNEL, token: str | None = None) -> bool:
-    """Slack に1行知らせる（chat.postMessage）。トークンが無い・失敗したら False（呼び出し側は続行する）。"""
+    """Slack に1行知らせる（chat.postMessage・運営者メンション付き）。トークンが無い・失敗したら False（呼び出し側は続行する）。"""
     token = (token if token is not None else os.environ.get("SLACK_BOT_TOKEN", "")).strip()
     if not token:
         print("Slack に通知しない（SLACK_BOT_TOKEN なし）:", text[:200], flush=True)
         return False
     try:
-        _call(token, "chat.postMessage", {"channel": channel, "text": text}, timeout=20)
+        _call(token, "chat.postMessage", {"channel": channel, "text": with_owner_mention(text)}, timeout=20)
     except Exception as e:  # noqa: BLE001  通知の失敗で投稿の流れを止めない
         print("::warning::Slack への通知に失敗:", str(e).replace(token, "***")[:200], flush=True)
         return False

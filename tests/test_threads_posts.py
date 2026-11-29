@@ -294,7 +294,14 @@ class SlackNotifyTests(unittest.TestCase):
         url, q, h = sent[0]
         self.assertEqual(url, "https://slack.com/api/chat.postMessage")
         self.assertEqual(q["channel"], ["C0CHT8PFG7Q"])
-        self.assertEqual(q["text"], ["FB投稿失敗: x / y"])
+        self.assertEqual(q["text"], ["<@U0BF56SAFQV> FB投稿失敗: x / y"])
+
+    def test_owner_mention_once_and_env_override(self):
+        with patch.dict(os.environ, {"SLACK_OWNER_MENTION_ID": "", "SLACK_ALERT_MENTION_ID": ""}):
+            self.assertEqual(slack_files.with_owner_mention("a"), "<@U0BF56SAFQV> a")
+            self.assertEqual(slack_files.with_owner_mention("<@U0BF56SAFQV> a"), "<@U0BF56SAFQV> a")
+        with patch.dict(os.environ, {"SLACK_OWNER_MENTION_ID": "UOWNER"}):
+            self.assertEqual(slack_files.with_owner_mention("a"), "<@UOWNER> a")
 
     def test_no_token_or_error_returns_false(self):
         with patch.dict(os.environ, {"SLACK_BOT_TOKEN": ""}), contextlib.redirect_stdout(io.StringIO()):
