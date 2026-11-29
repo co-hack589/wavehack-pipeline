@@ -1,0 +1,71 @@
+# 手動用: Instagram に出した教育シリーズ「波予報の読み方」を、Threads（@wavehack_jp）に #01 から番号順に出し直す。
+#   social/threads_backfill.py が1本出す → 間隔を待つ → … をジョブの持ち時間（約5時間20分）まで繰り返す。
+#   残りがあれば最後に自分自身を同じ入力で起動し直す（GITHUB_TOKEN でも workflow_dispatch は新しい実行を作る）。
+#   投稿済みかは毎回 Threads の本文1行目で確かめるので、途中で落ちても再実行で続きから（重複なし）。
+#   deadline を入れると、残りが締め切りまでに収まるよう間隔を自動で詰める。
+# THREADS_ENABLED（通常投稿の停止スイッチ）には依存しない。dry_run で制御する。
+name: threads-backfill
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '投稿せず対象一覧だけ表示'
+        type: boolean
+        default: true
+      max_posts:
+        description: 'この実行で出す最大本数（0 = 全部）'
+        type: string
+        default: '0'
+      interval_minutes:
+        description: '投稿の間隔（分）。deadline に間に合わなければ自動で詰める'
+        type: string
+        default: '60'
+      deadline:
+        description: '全部出し終える締め切り（ISO 8601、空なら間隔どおり）'
+        type: string
+        default: '2026-11-30T17:30:00+09:00'
+
+concurrency:
+  group: threads-backfill
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write  # 残りがあるとき自分自身を起動し直すため
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_API_VERSION: v26.0
+      THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Backfill
+        id: run
+        env:
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+          MAX_POSTS: ${{ inputs.max_posts }}
+          INTERVAL: ${{ inputs.interval_minutes }}
+          DEADLINE: ${{ inputs.deadline }}
+        run: |
+          python3 social/threads_backfill.py $DRY --max-posts "${MAX_POSTS:-0}" \
+            --interval-minutes "${INTERVAL:-60}" --deadline "$DEADLINE" --budget-minutes 320
+
+      - name: Continue in a new run
+        if: success() && !inputs.dry_run && steps.run.outputs.remaining != '' && steps.run.outputs.remaining != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTERVAL: ${{ inputs.interval_minutes }}
+          DEADLINE: ${{ inputs.deadline }}
+        run: |
+          echo "残り ${{ steps.run.outputs.remaining }}件。続きを起動する"
+          gh workflow run threads-backfill.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f dry_run=false -f max_posts=0 -f interval_minutes="${INTERVAL:-60}" -f deadline="$DEADLINE"
