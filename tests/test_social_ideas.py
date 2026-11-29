@@ -298,10 +298,13 @@ class FromFileTests(unittest.TestCase):
     def test_manual_files_pass_all_checks(self):
         files = sorted((ROOT / "social" / "manual").glob("*.json"))
         self.assertTrue(files)
+        batches = [A.load_file(f)[0] for f in files]
+        self.assertEqual(len(set(batches)), len(batches))  # API の batch は一意（同じ名前は 409 で送られない）
         for f in files:
             with self.subTest(file=f.name):
                 batch, raw = A.load_file(f)
-                self.assertEqual(datetime.date.fromisoformat(batch).weekday(), 0)
+                # 手書きは YYYY-MM-DD（API の形）。自動生成の週（月曜）と重ならないよう月曜以外も使える
+                datetime.date.fromisoformat(batch)
                 ideas, errs = A.check_file_ideas(raw, R.allowed_kinds(), url_check=False)
                 self.assertEqual(errs, [])
                 season1 = {A.norm_title(e["title"]) for e in R.load_episodes()}

@@ -323,7 +323,7 @@ def write_one(idea: dict, episodes: list[dict], kinds: dict, d: dt.date, url_che
         text, ground = llm.generate(write_prompt(idea, episodes, kinds, d, feedback, draft), search=True, temperature=0.6)
         try:
             got = llm.parse_json(text)
-            script, sources = R.normalize(got["script"]), got.get("sources") or []
+            script, sources = R.normalize(got["script"], R.SERIES), got.get("sources") or []  # 自動生成は旧シリーズだけ
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             log.append(f"第{rnd + 1}稿: JSON にならなかった（{e}）")
             feedback, draft = "JSON の形 {\"script\": {...}, \"sources\": [...]} で返していなかった。JSON だけで返す。", None
@@ -437,8 +437,9 @@ def check_file_ideas(ideas: list, kinds: dict, url_check: bool = True) -> tuple[
             continue
         if i.get("kind", KIND) != KIND:
             errs.append(f"{n}本目: kind は {KIND} にする")
-        script, sources = R.normalize(i["script"]), i.get("sources") or []
-        e = R.validate(script, kinds) + R.validate_sources(sources)
+        script = R.normalize(i["script"], str(i["script"].get("series") or "").strip() or None)
+        sources = i.get("sources") or []
+        e = R.validate(script, kinds) + R.validate_sources(sources, script["series"])
         warns: list[str] = []
         if not e and url_check:
             e2, warns = check_urls(sources)
@@ -494,7 +495,9 @@ def main() -> int:
     a = ap.parse_args()
     batch = a.batch or (load_file(a.from_file)[0] if a.from_file else None) or default_batch()
     dt.date.fromisoformat(batch)
-    if dt.date.fromisoformat(batch).weekday() != 0:
+    # API の batch は YYYY-MM-DD で一意（同じ名前は 409）。自動生成はその週の月曜。手書きの台本（--from-file）は
+    # 自動生成の週（月曜）と重ならないよう月曜以外の日付も使える（例: 2026-11-30 の週の2本目のバッチを 2026-12-01 にする）
+    if not a.from_file and dt.date.fromisoformat(batch).weekday() != 0:
         ap.error(f"--batch は月曜にする（{batch}）")
     api = SocialApi() if (not a.dry_run or (os.environ.get("WAVEHACK_API_URL") and os.environ.get("WAVEHACK_CRON_SECRET"))) else None
     if a.from_file:

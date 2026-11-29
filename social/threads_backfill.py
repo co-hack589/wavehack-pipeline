@@ -1,4 +1,4 @@
-"""Instagram に投稿済みの教育シリーズ「波予報の読み方」リールを、#01 から番号順に Threads（@wavehack_jp）と
+"""Instagram に投稿済みの教育シリーズ（「波予報の読み方」→「サーフィンの基本」の順。各シリーズ #01 から番号順）のリールを、 Threads（@wavehack_jp）と
 Facebook ページ「Wave Hack」へ出し直す。
 
   python social/threads_backfill.py --dry-run --targets threads,facebook     # 対象一覧（番号・1行目・投稿先）だけ表示
@@ -8,7 +8,8 @@ Facebook ページ「Wave Hack」へ出し直す。
 
 流れ（1回ごとに毎回やり直す。途中で落ちても再実行で続きから・重複なし）:
   1. IG Graph API で自分のメディア一覧を全ページ取る（id,caption,media_type,media_product_type,media_url,timestamp）
-  2. 1行目に「波予報の読み方 #NN」があるリール（REELS・VIDEO）だけ。同じ番号が複数あれば古い方の1件
+  2. 1行目に「波予報の読み方 #NN」「サーフィンの基本 #NN」があるリール（REELS・VIDEO）だけ。同じシリーズ・番号が複数あれば古い方の1件。
+     並びは SERIES_ORDER のシリーズ順（旧シリーズを先）、その中で番号順
      （ストーリーズ・週次リール・紹介リールは1行目の形が違うので入らない）
   3. 投稿先ごとに本文1行目で「まだ無いもの」を判定し、どこかに無い回を番号順に
   4. media_url から mp4 を1回落とし、無い投稿先にだけ出す
@@ -49,7 +50,9 @@ import slack_files  # noqa: E402
 import fb_reels as F  # noqa: E402
 import threads_posts as T  # noqa: E402
 
-EDU_RE = re.compile(r"波予報の読み方\s*#(\d{1,3})")
+# 教育シリーズ（古い順）。edu/publish_edu.SERIES と同じ名前にする
+SERIES_ORDER = ("波予報の読み方", "サーフィンの基本")
+EDU_RE = re.compile(r"(" + "|".join(map(re.escape, SERIES_ORDER)) + r")\s*#(\d{1,3})")
 IG_FIELDS = "id,caption,media_type,media_product_type,media_url,timestamp"
 MARGIN_SEC = 20 * 60  # 締め切りの手前に残す余裕（最後の1本の処理時間ぶん）
 MIN_INTERVAL_SEC = 5 * 60
@@ -93,22 +96,31 @@ def ig_media(max_pages: int = 20) -> list[dict]:
     return out
 
 
-def edu_no(caption: str) -> int | None:
+def edu_key(caption: str) -> tuple[str, int] | None:
+    """1行目の（シリーズ名, 番号）。教育リールでなければ None。"""
     m = EDU_RE.search(T.first_line(caption))
-    return int(m.group(1)) if m else None
+    return (m.group(1), int(m.group(2))) if m else None
+
+
+def edu_no(caption: str) -> int | None:
+    k = edu_key(caption)
+    return k[1] if k else None
 
 
 def edu_reels(media: list[dict]) -> list[dict]:
-    """教育リールを番号順に。同じ番号は古い方の1件。各要素に no / head を足す。"""
-    by_no: dict[int, dict] = {}
+    """教育リールをシリーズ順（SERIES_ORDER）→ 番号順に。同じシリーズ・番号は古い方の1件。各要素に series / no / head を足す。"""
+    by_key: dict[tuple[int, int], dict] = {}
     for m in sorted(media, key=lambda m: m.get("timestamp") or ""):
         if m.get("media_product_type") != "REELS" or m.get("media_type") != "VIDEO":
             continue
-        no = edu_no(m.get("caption") or "")
-        if no is None or no in by_no:
+        k = edu_key(m.get("caption") or "")
+        if k is None:
             continue
-        by_no[no] = {**m, "no": no, "head": T.first_line(m.get("caption") or "")}
-    return [by_no[k] for k in sorted(by_no)]
+        key = (SERIES_ORDER.index(k[0]), k[1])
+        if key in by_key:
+            continue
+        by_key[key] = {**m, "series": k[0], "no": k[1], "head": T.first_line(m.get("caption") or "")}
+    return [by_key[k] for k in sorted(by_key)]
 
 
 # ---------------------------------------------------------------- 投稿先
@@ -227,7 +239,7 @@ def post_with_retry(target, item: dict, workdir: Path, retry_after: int = T.RETR
                     url = (fresh or {}).get("media_url") or url
                 if not url:
                     raise RuntimeError("IG の media_url が無い（著作権のある音源などで取れない可能性）")
-                item["_video"] = download(url, workdir / f"edu{item['no']:02d}.mp4")
+                item["_video"] = download(url, workdir / f"edu{SERIES_ORDER.index(item.get('series') or SERIES_ORDER[0])}-{item['no']:02d}.mp4")
             return target.post(item["_video"], backfill_caption(item.get("caption") or ""))
         except Exception as e:  # noqa: BLE001  片方の投稿先の失敗で他方を止めない
             reason = target.sanitize(e)[:300]

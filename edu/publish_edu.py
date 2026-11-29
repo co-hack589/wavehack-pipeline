@@ -26,6 +26,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -43,22 +44,46 @@ from social_api import SocialApi  # noqa: E402
 from publish_reels import COVER_BASE_URL, IG, publish_story  # noqa: E402
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
-TAGS = "#波予報の読み方 #波情報 #波予報 #サーフィン #サーフィン初心者 #サーフィン上達 #surfjapan #wavehack"
-HEAD = "🌊 波予報の読み方 #"
+# シリーズごとの1行目の絵文字とハッシュタグ（Threads は先頭の1個だけ使うので、シリーズ名のタグを先頭に置く）。
+# 番号はシリーズごとに #01 から（台本の script.series で決まる）。並びは threads_backfill.SERIES_ORDER と同じ（古い順）
+OLD_SERIES = "波予報の読み方"
+SERIES = {
+    OLD_SERIES: {"emoji": "🌊", "tags": "#波予報の読み方 #波情報 #波予報 #サーフィン #サーフィン初心者 #サーフィン上達 #surfjapan #wavehack"},
+    "サーフィンの基本": {"emoji": "🏄", "tags": "#サーフィンの基本 #サーフィン #サーフィン初心者 #サーフィン上達 #サーフボード #surfjapan #wavehack"},
+}
+TAGS = SERIES[OLD_SERIES]["tags"]
+HEAD = "🌊 波予報の読み方 #"  # 旧シリーズの1行目の頭（互換のため残す）
+HEADS = tuple(f"{v['emoji']} {k} #" for k, v in SERIES.items())
+
+
+def series_of(ep: dict) -> str:
+    s = ep.get("series") or OLD_SERIES
+    if s not in SERIES:
+        raise SystemExit(f"知らないシリーズ「{s}」（edu/publish_edu.SERIES に足す）")
+    return s
+
+
+def head_prefix(ep: dict) -> str:
+    s = series_of(ep)
+    return f"{SERIES[s]['emoji']} {s} #"
+
+
+def head_line(ep: dict) -> str:
+    return f"{head_prefix(ep)}{ep['no']:02d}｜{ep['title']}"
 # rupload が一時的に 400 ProcessingFailedError を返すことが多い（教育リールは初回に多い）ので、間隔を伸ばして送り直す
 RETRY_WAITS = (120, 300, 900)
 
 
 def caption(ep: dict) -> str:
-    head = f"{HEAD}{ep['no']:02d}｜{ep['title']}"
+    head = head_line(ep)
     body = ep.get("caption") or "\n".join(s["say"] for s in ep["scenes"][:-1])
     if ep.get("next"):
         tail = f"次回 #{ep['no'] + 1:02d} は「{ep['next']}」。毎日18時に更新（木曜は週末の波予想）"
-    elif ep["no"] <= 10:
+    elif series_of(ep) == OLD_SERIES and ep["no"] <= 10:
         tail = "シリーズ全10回、最後までありがとうございました。"
     else:  # 第2弾: 締めの呼びかけは下の「保存して、次の海選びに。」の1回だけ（フォローは動画の締め画面で見せる）
         tail = ""
-    return "\n".join([head, "", body, "", tail, "保存して、次の海選びに。", f"※ {ep['source']}" if ep.get("source") else "", "", TAGS]).replace("\n\n\n", "\n\n")
+    return "\n".join([head, "", body, "", tail, "保存して、次の海選びに。", f"※ {ep['source']}" if ep.get("source") else "", "", SERIES[series_of(ep)]["tags"]]).replace("\n\n\n", "\n\n")
 
 
 def first_line(text: str) -> str:
@@ -123,7 +148,7 @@ def posted_today(media: list[dict], now: datetime.datetime | None = None) -> boo
     """今日（JST）すでに教育リールを投稿したか。Instagram の投稿日時で判定する（API 経由でない投稿も数える）。"""
     today = (now or datetime.datetime.now(JST)).date()
     for m in media:
-        if first_line(m.get("caption") or "").startswith(HEAD):
+        if first_line(m.get("caption") or "").startswith(HEADS):
             if datetime.datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(JST).date() == today:
                 return True
     return False
@@ -135,16 +160,38 @@ def find_media(media: list[dict], head: str) -> tuple[str, str] | None:
 
 
 # ---------------------------------------------------------------- API の台本 → レンダリング用の ep JSON
-def episode(idea: dict) -> dict:
-    """API の idea から render_edu.py 用の ep を作る（script に episode_no を no として入れる）。"""
+def series_no(media: list[dict] | None, ep: dict) -> int:
+    """旧シリーズ以外の回の番号（シリーズ内で #01 から）。Instagram の投稿から決める:
+    同じシリーズ・同じ題が投稿済みならその番号（記録できていなかった回を二重に出さない）、無ければ最大の番号 + 1。"""
+    if media is None:
+        raise SystemExit(f"「{series_of(ep)}」の番号は Instagram の投稿一覧から決める（media が要る）")
+    prefix = head_prefix(ep)
+    nos = {}
+    for m in media:
+        h = first_line(m.get("caption") or "")
+        mt = re.match(re.escape(prefix) + r"(\d{1,3})｜(.*)$", h)
+        if mt:
+            nos[mt.group(2).strip()] = int(mt.group(1))
+    if ep.get("title", "").strip() in nos:
+        return nos[ep["title"].strip()]
+    return max(nos.values(), default=0) + 1
+
+
+def episode(idea: dict, media: list[dict] | None = None) -> dict:
+    """API の idea から render_edu.py 用の ep を作る。
+    no は画面・キャプションの番号（シリーズ内の番号）。episode_no は API の通し番号（投稿直前の照合に使う）。
+    旧シリーズ「波予報の読み方」は no = episode_no（これまでどおり）。新しいシリーズは series_no で #01 から数える。"""
     script = idea.get("script")
     if isinstance(script, str):
         script = json.loads(script)
     if not script or not idea.get("episode_no"):
         raise SystemExit(f"idea {idea.get('id')}: script か episode_no がありません")
-    ep = {"no": int(idea["episode_no"]), **{k: v for k, v in script.items() if k != "no"}}
+    gno = int(idea["episode_no"])
+    ep = {"no": gno, **{k: v for k, v in script.items() if k not in ("no", "episode_no")}, "episode_no": gno}
+    if series_of(ep) != OLD_SERIES:
+        ep["no"] = series_no(media, ep)
     sc = ep.get("scenes") or []
-    if ep["no"] > 10 and sc and sc[-1].get("kind") == "next":
+    if gno > 10 and sc and sc[-1].get("kind") == "next":
         from edu_rules import END_SAY
         sc[-1] = {**sc[-1], "say": END_SAY}
     return ep
@@ -162,7 +209,7 @@ def choose(api: SocialApi, media: list[dict], idea_id: str | None = None, dry: b
                   key=lambda i: (i.get("episode_no") or 0, i.get("seq") or 0))
     for lo in left:
         idea = api.get_idea(lo["id"])
-        head = first_line(caption(episode(idea)))
+        head = first_line(caption(episode(idea, media)))
         found = find_media(media, head)
         if found:  # 投稿はできていたが記録できていなかった
             print("投稿済みなので記録だけする:", head)
@@ -185,7 +232,7 @@ def gh_output(**kw) -> None:
 def preview_url(ep: dict, video: Path) -> str:
     mode = os.environ.get("EDU_PREVIEW_MODE", "run")
     if mode == "r2":
-        key = f"edu-{ep['no']:02d}-{os.environ.get('GITHUB_RUN_ID', datetime.datetime.now(JST).strftime('%Y%m%d%H%M'))}.mp4"
+        key = f"edu-{int(ep.get('episode_no') or ep['no']):02d}-{os.environ.get('GITHUB_RUN_ID', datetime.datetime.now(JST).strftime('%Y%m%d%H%M'))}.mp4"
         subprocess.run(["npx", "-y", "wrangler@4", "r2", "object", "put", f"wavehack-data/social/{key}",
                         "--file", str(video), "--content-type", "video/mp4", "--remote"], check=True, capture_output=True)
         return f"{COVER_BASE_URL}/{key}"
@@ -222,7 +269,7 @@ def share_preview_video(api: SocialApi, idea_id: str, ep: dict, video: Path) -> 
     except SystemExit as e:
         print("Slack の宛先を取れず動画は上げない:", str(e)[:200], flush=True)
         return False
-    title = f"{HEAD}{ep['no']:02d}｜{ep['title']}"
+    title = head_line(ep)
     return share_video(video, idea.get("slack_channel"), idea.get("slack_parent_ts"), title,
                        f"🎞 #{ep['no']:02d}『{ep['title']}』の動画（ここで再生できます）")
 
@@ -234,8 +281,8 @@ def do_publish(api: SocialApi, ig: IG, idea_id: str, ep: dict, video: Path, thum
     if idea.get("status") != "preview":
         print(f"状態が {idea.get('status')} のため投稿しない（運営者が止めた等）:", idea.get("title"))
         return "skipped"
-    if int(idea.get("episode_no") or 0) != ep["no"]:
-        raise SystemExit(f"番号が合わない（API #{idea.get('episode_no')} / 動画 #{ep['no']}）")
+    if int(idea.get("episode_no") or 0) != int(ep.get("episode_no") or ep["no"]):
+        raise SystemExit(f"番号が合わない（API #{idea.get('episode_no')} / 動画 #{ep.get('episode_no') or ep['no']}）")
     text = caption(ep)
     head = first_line(text)
     found = find_media(recent_media(ig), head)
@@ -313,33 +360,37 @@ def dispatch_backfill() -> bool:
                 "-f", "max_posts=0", "-f", "interval_minutes=60", "-f", "deadline="]) is not None
 
 
-def order_block(name: str, no: int, active: bool) -> str | None:
-    """その投稿先に #no を今出してはいけない理由。出してよい（または投稿済みで出す必要がない）なら None。"""
-    import threads_backfill  # 一覧（全ページ）の取り方と「#NN」の読み方を共有する
+def order_block(name: str, no: int, active: bool, series: str = OLD_SERIES) -> str | None:
+    """その投稿先にシリーズ series の #no を今出してはいけない理由。出してよい（または投稿済みで出す必要がない）なら None。
+    前の回はシリーズ名＋番号で探す（新しいシリーズの #01 は前の回なしで出せる）。"""
+    import threads_backfill  # 一覧（全ページ）の取り方と「シリーズ #NN」の読み方を共有する
     try:
-        nos = {threads_backfill.edu_no(h) for h in threads_backfill.TARGETS[name]().heads()}
+        keys = {threads_backfill.edu_key(h) for h in threads_backfill.TARGETS[name]().heads()}
     except Exception as e:  # noqa: BLE001  確かめられないときは順番を崩さないよう出さない（バックフィルに任せる）
         return f"投稿済みの一覧を取れない（{str(e)[:120]}）"
-    if no in nos:
+    if (series, no) in keys:
         return None  # 投稿済み（crosspost が重複を見て何もしない）
     if active:
         return "バックフィル実行中"
-    if no > 1 and no - 1 not in nos:
-        return f"#{no - 1:02d} がまだ無い"
+    if no > 1 and (series, no - 1) not in keys:
+        return f"{'' if series == OLD_SERIES else series + ' '}#{no - 1:02d} がまだ無い"
     return None
 
 
 def crosspost_in_order(video: Path, text: str, no: int) -> dict[str, str]:
-    """Facebook / Threads に出す。ただしその投稿先に前の回（#no-1）がまだ無ければ出さずに保留し、
+    """Facebook / Threads に出す。ただしその投稿先に同じシリーズの前の回（#no-1）がまだ無ければ出さずに保留し、
     Slack に知らせて threads-backfill を起動する（バックフィルが番号順に後から出す）。Instagram には影響しない。
+    シリーズと番号はキャプションの1行目から読む（読めなければ旧シリーズの no）。
     投稿先ごとに "sent"（crosspost に渡した）/ "held"（保留）を返す。"""
+    import threads_backfill
+    series, no = threads_backfill.edu_key(first_line(text)) or (OLD_SERIES, no)
     enabled = [(n, m, label) for n, m, label in CROSSPOST_TARGETS if m.enabled()]
     active = backfill_active() if enabled else False
     result: dict[str, str] = {}
     held: list[tuple[str, str]] = []
     for name, mod, label in CROSSPOST_TARGETS:
         if (name, mod, label) in enabled:
-            why = order_block(name, no, active)
+            why = order_block(name, no, active, series)
             if why:
                 print(f"::warning::{label}: #{no:02d} は保留（{why}）。バックフィルで後から番号順に出す", flush=True)
                 held.append((label, why))
@@ -373,15 +424,16 @@ def main() -> int:
     a = ap.parse_args()
 
     if a.next:
-        idea = choose(SocialApi(), recent_media(IG()), a.idea_id, a.dry_run)
+        media = recent_media(IG())
+        idea = choose(SocialApi(), media, a.idea_id, a.dry_run)
         if not idea:
             print("作る回なし（許可済みの台本が無い、または今日は投稿済み）")
             return 0
-        ep = episode(idea)
+        ep = episode(idea, media)
         a.out_dir.mkdir(parents=True, exist_ok=True)
-        path = a.out_dir / f"ep{ep['no']:02d}.json"
+        path = a.out_dir / f"ep{ep['episode_no']:02d}.json"  # 通し番号（シリーズが違っても重ならない）
         path.write_text(json.dumps(ep, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"対象: #{ep['no']:02d} {ep['title']}（idea {idea['id']}, status={idea.get('status')}）")
+        print(f"対象: {ep.get('series')} #{ep['no']:02d} {ep['title']}（通し #{ep['episode_no']:02d}, idea {idea['id']}, status={idea.get('status')}）")
         gh_output(id=idea["id"], ep=str(path.relative_to(HERE.parent)) if path.is_relative_to(HERE.parent) else str(path), name=path.stem)
         return 0
 
@@ -401,7 +453,7 @@ def main() -> int:
     done = do_publish(SocialApi(), IG(), a.id, ep, a.video, a.thumb_ms)
     if a.story and done == "published" and a.story.exists():
         try:  # ストーリーズの失敗でリール投稿を失敗扱いにしない
-            print("story", publish_story(a.story, f"story-edu-{ep['no']:02d}.jpg"), flush=True)
+            print("story", publish_story(a.story, f"story-edu-{int(ep.get('episode_no') or ep['no']):02d}.jpg"), flush=True)
         except Exception as e:  # noqa: BLE001
             print("ストーリーズは投稿できず:", str(e)[:200], flush=True)
             return 1

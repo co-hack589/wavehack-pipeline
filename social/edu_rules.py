@@ -14,6 +14,11 @@ from pathlib import Path
 
 EPISODES = Path(__file__).resolve().parent.parent / "edu" / "episodes"
 SERIES = "波予報の読み方"
+# 2026-11-30〜 の新シリーズ。用具・技・ポイント紹介なので公的な出典が無いことがある → 出典（source・sources）は任意。
+# ただし数字や断定的な事実は書かない方針（ここでは機械で確かめられない。字数・フック・言い回し・形の検査は同じ）
+BASICS = "サーフィンの基本"
+ALL_SERIES = (SERIES, BASICS)
+SOURCE_OPTIONAL = {BASICS}
 
 # 読み上げの長さ。第1弾の実測（動画の長さ）と say の合計字数から、1秒あたりの字数を出す:
 #   #02 255字 / 55.9秒 = 4.56字/秒、#10 139字 / 31.0秒 = 4.48字/秒（#06 は 234字・音声 44.6秒 → 動画 約50.6秒 = 4.62字/秒）
@@ -241,11 +246,14 @@ def validate(script: dict, kinds: dict | None = None) -> list[str]:
     extra = set(script) - TOP_KEYS - {"no"}
     if extra:
         errs.append(f"[キー] 台本に使えないキー {sorted(extra)}")
+    series = script.get("series") or SERIES
     for k in ("series", "title", "source", "caption", "scenes"):
+        if k == "source" and series in SOURCE_OPTIONAL:
+            continue
         if not script.get(k):
             errs.append(f"[必須] {k} がありません")
-    if script.get("series") and script["series"] != SERIES:
-        errs.append(f"[必須] series は「{SERIES}」にする")
+    if script.get("series") and script["series"] not in ALL_SERIES:
+        errs.append(f"[必須] series は{'・'.join(f'「{x}」' for x in ALL_SERIES)}のどれかにする")
     if script.get("next") is not None:
         errs.append("[締め] next は null にする（次の回は承認順で決まるため台本では書かない）")
     rd = script.get("readings")
@@ -299,7 +307,7 @@ def validate(script: dict, kinds: dict | None = None) -> list[str]:
     src = script.get("source") or ""
     if src and not re.match(r"^(出典|参考)：", src):
         errs.append("[出典] source は「出典：」か「参考：」で始める")
-    if src and not any(o in src for o in OFFICIAL_ORGS):
+    if src and series not in SOURCE_OPTIONAL and not any(o in src for o in OFFICIAL_ORGS):
         errs.append(f"[出典] source に公的な出典（{'・'.join(OFFICIAL_ORGS[:4])} など）を書く")
     if len(script.get("caption") or "") > 400:
         errs.append(f"[字数] caption が {len(script['caption'])}字（400字以内）")
@@ -309,9 +317,13 @@ def validate(script: dict, kinds: dict | None = None) -> list[str]:
     return errs
 
 
-def validate_sources(sources: list) -> list[str]:
-    """ネタの出典（sources: [{title, url}]）を検査する。公的機関のページが1件以上必要。"""
+def validate_sources(sources: list, series: str = SERIES) -> list[str]:
+    """ネタの出典（sources: [{title, url}]）を検査する。公的機関のページが1件以上必要。
+    出典が任意のシリーズ（SOURCE_OPTIONAL）は空でよく、書いた場合も形（title と https の URL・検索の中継でない）だけ見る。"""
     errs = []
+    optional = series in SOURCE_OPTIONAL
+    if optional and (sources is None or sources == []):
+        return []
     if not isinstance(sources, list) or not sources:
         return ["[出典] sources がありません（公的な出典を1件以上）"]
     official = 0
@@ -324,15 +336,18 @@ def validate_sources(sources: list) -> list[str]:
             errs.append(f"[出典] sources[{i}] は検索の中継 URL ではなく元のページの URL にする")
         elif any(host.endswith(d) or host == d.lstrip(".") for d in OFFICIAL_DOMAINS):
             official += 1
-    if not official:
+    if not official and not optional:
         errs.append("[出典] 公的機関（気象庁・NOAA など）のページが sources にありません")
     return errs
 
 
-def normalize(script: dict) -> dict:
-    """決まった値をそろえる（series・next・締めの say）。LLM の出力に毎回かける。"""
+def normalize(script: dict, series: str | None = None) -> dict:
+    """決まった値をそろえる（series・next・締めの say）。LLM の出力に毎回かける。
+    series は固定する値（既定は旧シリーズ。自動生成は旧シリーズだけ）。手書きの台本（--from-file）は台本の series を渡す
+    （知らない名前もそのまま残して validate で落とす。打ち間違いを旧シリーズ扱いにしない）"""
     s = {k: v for k, v in script.items() if k in TOP_KEYS}
-    s["series"], s["next"] = SERIES, None
+    s["series"] = series or SERIES
+    s["next"] = None
     sc = s.get("scenes") or []
     if sc and isinstance(sc[-1], dict) and sc[-1].get("kind") == "next":
         sc[-1] = {"kind": "next", "say": END_SAY}

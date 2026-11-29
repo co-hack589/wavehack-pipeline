@@ -85,7 +85,7 @@ const R = window.__EDU__;           // {ep, narr:[{seconds}]}（録画スクリ�
 const EP = R.ep, S = EP.scenes, stage = document.getElementById("stage");
 const pad = n => String(n).padStart(2, "0");
 document.getElementById("badge").innerHTML = `<div class="no">#${pad(EP.no)}</div><div class="ttl"><small>${EP.series}</small>${EP.title}</div>`;
-document.getElementById("src").textContent = EP.source;
+document.getElementById("src").textContent = EP.source || "";  // 出典が任意のシリーズ（サーフィンの基本）は空
 const at = (d, fn) => setTimeout(fn, d);
 const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; };
 // 画面に置いてからアニメーションを付ける（未挿入の要素に付けると途中の状態で止まる）
