@@ -290,6 +290,8 @@ def run(dry: bool, max_posts: int, interval_min: float, deadline: float | None, 
                 break
             log(f"次（#{todo[0]['no']:02d}）まで {wait / 60:.0f}分待つ（残り {len(todo)}件）")
             sleep(wait)
+            # 投稿直後は Facebook の一覧に出るのが遅れることがある（11/29 実測で1分弱）。待った後に聞き直してから出す
+            todo = todo_now()
     remaining = 0 if (0 < max_posts <= posted) or not active else len(todo)
     gh_output(remaining=remaining, posted=posted, failed=",".join(failed))
     log(f"今回 {posted}回分を投稿、残り {len(todo)}件" + (f"、失敗で止めた投稿先: {', '.join(failed)}" if failed else ""))
