@@ -1,0 +1,29 @@
+# 手動用: THREADS_ACCESS_TOKEN でつながるアカウントと期限だけ確認する（値は出さない）
+name: threads-token-check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      T: ${{ secrets.THREADS_ACCESS_TOKEN }}
+    steps:
+      - name: Check
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request, urllib.error
+          t = os.environ["T"].strip()
+          def get(path, **q):
+              q["access_token"] = t
+              try:
+                  return json.load(urllib.request.urlopen(f"https://graph.threads.net/v1.0/{path}?{urllib.parse.urlencode(q)}"))
+              except urllib.error.HTTPError as e:
+                  return {"error": e.code, "body": e.read().decode()[:300].replace(t, "***")}
+          print("me:", get("me", fields="id,username"))
+          d = get("debug_token", input_token=t)
+          dd = d.get("data", d)
+          print("debug:", json.dumps({k: dd.get(k) for k in ("type", "is_valid", "expires_at", "scopes", "error", "body")}, ensure_ascii=False))
+          PY
