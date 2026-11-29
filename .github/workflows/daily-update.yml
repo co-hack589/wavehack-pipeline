@@ -5,6 +5,7 @@ name: daily-update
 #   1. Docker で GFS 取得 → forecast.json / dashboard.json 生成 (~35分)
 #   2. wavehack-api リポジトリの data/ にコミット → Render が自動再デプロイ
 #   3. 検証済み dashboard.json を R2 へ配信（アプリはAPIから再取得）
+#   4. 地点×日の要約を R2 archive/daily/ に更新（内部用。失敗しても配信は止めない）
 #
 # 必要な Secrets (このリポジトリの Settings → Secrets and variables → Actions):
 #   WAVEHACK_API_PUSH_TOKEN — co-hack589/wavehack-api に Contents write 可能な
@@ -117,6 +118,25 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      # 地点×日（日本時間）の要約を R2 の archive/daily/YYYY/MM/DD.json に残す（内部用。公開ルートからは読まない）。
+      # 集計記事・週の振り返り・予報の当たり外れの検証の材料。中身は src/wavehack_pipeline/daily_archive.py。
+      # 予報の配信はもう済んでいるので、失敗しても job は落とさず別の通知を出す。
+      # 抜けた日は wavehack-api の git 履歴から scripts/backfill_daily_archive.py で作り直せる。
+      - name: Update daily summary archive
+        id: archive
+        continue-on-error: true
+        run: python3 scripts/update_daily_archive.py --dashboard out/data/dashboard.json --store r2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Notify archive failure
+        if: steps.archive.outcome == 'failure'
+        uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "予報の配信は済みましたが、日ごとの要約アーカイブ（R2 archive/daily/）の更新に失敗しました。再実行するか、backfill_daily_archive.py で後から作り直せます"
 
       - name: Wait for Render redeploy
         if: steps.push_data.outputs.changed == 'true'
