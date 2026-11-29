@@ -115,10 +115,10 @@
     "area": "北海道",
     "latitude": 43.55924722,
     "longitude": 141.3761903,
-    "beach_direction": "西",
-    "confidence": "low",
+    "beach_direction": "西北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=02&pinpoint=01020002",
-    "note": "auto-generated from nationwide_points.json (北海道)"
+    "note": "auto-generated from nationwide_points.json (北海道) / 2026-11 OSM海岸線で再調査（法線297°）"
   },
   {
     "name": "浜厚真",
@@ -126,10 +126,10 @@
     "area": "北海道",
     "latitude": 42.604031,
     "longitude": 141.825726,
-    "beach_direction": "西",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=02&pinpoint=01040008",
-    "note": "auto-generated from nationwide_points.json (北海道)"
+    "note": "auto-generated from nationwide_points.json (北海道) / 2026-11 OSM海岸線で再調査（法線214°）・地図で確認"
   },
   {
     "name": "浪板",
@@ -148,10 +148,10 @@
     "area": "宮城",
     "latitude": 38.294681,
     "longitude": 141.073397,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=03&pinpoint=01080006",
-    "note": "auto-generated from nationwide_points.json (東北)"
+    "note": "auto-generated from nationwide_points.json (東北) / 2026-11 OSM海岸線で再調査（法線164°）"
   },
   {
     "name": "仙台新港",
@@ -159,10 +159,10 @@
     "area": "宮城",
     "latitude": 38.26291722,
     "longitude": 141.0219669,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=03&pinpoint=01080007",
-    "note": "auto-generated from nationwide_points.json (東北)"
+    "note": "auto-generated from nationwide_points.json (東北) / 2026-11 OSM海岸線で再調査（法線121°）"
   },
   {
     "name": "荒浜河口",
@@ -171,9 +171,9 @@
     "latitude": 38.04697583,
     "longitude": 140.9217597,
     "beach_direction": "東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=03&pinpoint=01080011",
-    "note": "auto-generated from nationwide_points.json (東北)"
+    "note": "auto-generated from nationwide_points.json (東北) / 2026-11 OSM海岸線で再調査（法線92°）"
   },
   {
     "name": "荒浜プール",
@@ -182,9 +182,9 @@
     "latitude": 38.04805722,
     "longitude": 140.9221031,
     "beach_direction": "東",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=03&pinpoint=01080012",
-    "note": "auto-generated from nationwide_points.json (東北)"
+    "note": "auto-generated from nationwide_points.json (東北) / 2026-11 OSM海岸線で再調査（法線93°）"
   },
   {
     "name": "坂下",
@@ -192,10 +192,10 @@
     "area": "福島",
     "latitude": 37.67410639,
     "longitude": 141.0152292,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=03&pinpoint=01100007",
-    "note": "auto-generated from nationwide_points.json (東北)"
+    "note": "auto-generated from nationwide_points.json (東北) / 2026-11 OSM海岸線で再調査（法線62°）"
   },
   {
     "name": "河原子",
@@ -225,10 +225,10 @@
     "area": "茨城",
     "latitude": 36.29710694,
     "longitude": 140.5629014,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=04&pinpoint=01110011",
-    "note": "auto-generated from nationwide_points.json (茨城)"
+    "note": "auto-generated from nationwide_points.json (茨城) / 2026-11 OSM海岸線で再調査（法線131°）"
   },
   {
     "name": "大貫海の子",
@@ -236,10 +236,10 @@
     "area": "茨城",
     "latitude": 36.29039667,
     "longitude": 140.5597258,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=04&pinpoint=01110010",
-    "note": "auto-generated from nationwide_points.json (茨城)"
+    "note": "auto-generated from nationwide_points.json (茨城) / 2026-11 OSM海岸線で再調査（法線110°）"
   },
   {
     "name": "とっぷさんて下",
@@ -247,10 +247,10 @@
     "area": "茨城",
     "latitude": 36.08850556,
     "longitude": 140.6075978,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=04&pinpoint=01110017",
-    "note": "auto-generated from nationwide_points.json (茨城)"
+    "note": "auto-generated from nationwide_points.json (茨城) / 2026-11 OSM海岸線で再調査（法線68°）"
   },
   {
     "name": "平井浜・右側",
@@ -258,10 +258,10 @@
     "area": "茨城",
     "latitude": 35.97033083,
     "longitude": 140.6731725,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=04&pinpoint=01110018",
-    "note": "auto-generated from nationwide_points.json (茨城)"
+    "note": "auto-generated from nationwide_points.json (茨城) / 2026-11 OSM海岸線で再調査（法線38°）・地図で確認"
   },
   {
     "name": "波崎",
@@ -269,10 +269,10 @@
     "area": "茨城",
     "latitude": 35.754105,
     "longitude": 140.8305644,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=04&pinpoint=01110005",
-    "note": "auto-generated from nationwide_points.json (茨城)"
+    "note": "auto-generated from nationwide_points.json (茨城) / 2026-11 OSM海岸線で再調査（法線40°）・地図で確認"
   },
   {
     "name": "作田",
@@ -280,10 +280,10 @@
     "area": "千葉",
     "latitude": 35.54182972,
     "longitude": 140.4660417,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160007",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線112°）"
   },
   {
     "name": "片貝漁港",
@@ -313,10 +313,10 @@
     "area": "千葉",
     "latitude": 35.50816,
     "longitude": 140.4373742,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160010",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線120°）"
   },
   {
     "name": "白子（剃金）",
@@ -324,10 +324,10 @@
     "area": "千葉",
     "latitude": 35.44937861,
     "longitude": 140.4070972,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160070",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線107°）"
   },
   {
     "name": "白子（古所）",
@@ -335,10 +335,10 @@
     "area": "千葉",
     "latitude": 35.446459,
     "longitude": 140.405681,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=09160017",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線105°）"
   },
   {
     "name": "一宮",
@@ -346,10 +346,10 @@
     "area": "千葉",
     "latitude": 35.37907833,
     "longitude": 140.3911972,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160011",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線102°）"
   },
   {
     "name": "サンライズ",
@@ -357,10 +357,10 @@
     "area": "千葉",
     "latitude": 35.35461611,
     "longitude": 140.3921628,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160012",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線76°）"
   },
   {
     "name": "東浪見",
@@ -369,9 +369,9 @@
     "latitude": 35.34681056,
     "longitude": 140.392785,
     "beach_direction": "東",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160013",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線83°）"
   },
   {
     "name": "志田下",
@@ -390,10 +390,10 @@
     "area": "千葉",
     "latitude": 35.32927139,
     "longitude": 140.3986858,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160015",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線53°）・地図で確認"
   },
   {
     "name": "夷隅",
@@ -401,10 +401,10 @@
     "area": "千葉",
     "latitude": 35.2954075,
     "longitude": 140.4084278,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160016",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線113°）"
   },
   {
     "name": "大原",
@@ -423,10 +423,10 @@
     "area": "千葉",
     "latitude": 35.18185861,
     "longitude": 140.3622078,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160024",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線190°）・地図で確認"
   },
   {
     "name": "御宿中央〜浜",
@@ -434,10 +434,10 @@
     "area": "千葉",
     "latitude": 35.18208667,
     "longitude": 140.3554917,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160025",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線175°）"
   },
   {
     "name": "部原",
@@ -445,10 +445,10 @@
     "area": "千葉",
     "latitude": 35.16751139,
     "longitude": 140.3364372,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160028",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線132°）"
   },
   {
     "name": "飯岡マンション下",
@@ -456,10 +456,10 @@
     "area": "千葉",
     "latitude": 35.69946,
     "longitude": 140.72054,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160096",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線216°）・地図で確認"
   },
   {
     "name": "飯岡信号下",
@@ -467,10 +467,10 @@
     "area": "千葉",
     "latitude": 35.700603,
     "longitude": 140.715111,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160001",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線199°）・地図で確認"
   },
   {
     "name": "椎名内安太郎下",
@@ -478,10 +478,10 @@
     "area": "千葉",
     "latitude": 35.69332583,
     "longitude": 140.6709408,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160004",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線151°）"
   },
   {
     "name": "旧かんぽ下",
@@ -489,10 +489,10 @@
     "area": "千葉",
     "latitude": 35.68673806,
     "longitude": 140.6520367,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160058",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線153°）"
   },
   {
     "name": "吉崎浜",
@@ -500,10 +500,10 @@
     "area": "千葉",
     "latitude": 35.66869778,
     "longitude": 140.6182194,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=01160006",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線142°）"
   },
   {
     "name": "堀川浜",
@@ -511,10 +511,10 @@
     "area": "千葉",
     "latitude": 35.63431,
     "longitude": 140.568987,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=05&pinpoint=09160010",
-    "note": "auto-generated from nationwide_points.json (千葉北)"
+    "note": "auto-generated from nationwide_points.json (千葉北) / 2026-11 OSM海岸線で再調査（法線133°）"
   },
   {
     "name": "マルキ",
@@ -522,10 +522,10 @@
     "area": "千葉",
     "latitude": 35.12108444,
     "longitude": 140.1326967,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "南",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=06&pinpoint=01160031",
-    "note": "auto-generated from nationwide_points.json (千葉南)"
+    "note": "auto-generated from nationwide_points.json (千葉南) / 2026-11 OSM海岸線で再調査（法線171°）"
   },
   {
     "name": "J's前",
@@ -534,9 +534,9 @@
     "latitude": 35.04331389,
     "longitude": 140.0241208,
     "beach_direction": "南東",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=06&pinpoint=01160040",
-    "note": "auto-generated from nationwide_points.json (千葉南)"
+    "note": "auto-generated from nationwide_points.json (千葉南) / 2026-11 OSM海岸線で再調査（法線133°）"
   },
   {
     "name": "白渚",
@@ -567,9 +567,9 @@
     "latitude": 35.02360028,
     "longitude": 139.9934578,
     "beach_direction": "南東",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=06&pinpoint=01160043",
-    "note": "auto-generated from nationwide_points.json (千葉南)"
+    "note": "auto-generated from nationwide_points.json (千葉南) / 2026-11 OSM海岸線で再調査（法線132°）"
   },
   {
     "name": "千歳",
@@ -577,10 +577,10 @@
     "area": "千葉",
     "latitude": 34.99639444,
     "longitude": 139.9727083,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=06&pinpoint=01160045",
-    "note": "auto-generated from nationwide_points.json (千葉南)"
+    "note": "auto-generated from nationwide_points.json (千葉南) / 2026-11 OSM海岸線で再調査（法線103°）"
   },
   {
     "name": "千倉",
@@ -588,10 +588,10 @@
     "area": "千葉",
     "latitude": 34.96708694,
     "longitude": 139.9604558,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=06&pinpoint=01160046",
-    "note": "auto-generated from nationwide_points.json (千葉南)"
+    "note": "auto-generated from nationwide_points.json (千葉南) / 2026-11 OSM海岸線で再調査（法線96°）"
   },
   {
     "name": "平砂浦ファミリーパーク下",
@@ -599,10 +599,10 @@
     "area": "千葉",
     "latitude": 34.94378444,
     "longitude": 139.8109389,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=06&pinpoint=01160047",
-    "note": "auto-generated from nationwide_points.json (千葉南)"
+    "note": "auto-generated from nationwide_points.json (千葉南) / 2026-11 OSM海岸線で再調査（法線214°）・地図で確認"
   },
   {
     "name": "由比ガ浜",
@@ -611,9 +611,9 @@
     "latitude": 35.30945194,
     "longitude": 139.5407439,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170001",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線190°）"
   },
   {
     "name": "七里ガ浜正面",
@@ -621,10 +621,10 @@
     "area": "神奈川",
     "latitude": 35.30491667,
     "longitude": 139.5104886,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170003",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線192°）"
   },
   {
     "name": "鎌高前",
@@ -633,9 +633,9 @@
     "latitude": 35.306195,
     "longitude": 139.5015728,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170007",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線186°）"
   },
   {
     "name": "片瀬東浜海岸",
@@ -643,10 +643,10 @@
     "area": "神奈川",
     "latitude": 35.305705,
     "longitude": 139.484825,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=02170002",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線142°）・地図で確認"
   },
   {
     "name": "水族館前",
@@ -654,10 +654,10 @@
     "area": "神奈川",
     "latitude": 35.30967972,
     "longitude": 139.4786025,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170013",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線230°）"
   },
   {
     "name": "ボードウォーク前",
@@ -665,10 +665,10 @@
     "area": "神奈川",
     "latitude": 35.311448,
     "longitude": 139.476146,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170100",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線221°）"
   },
   {
     "name": "鵠沼",
@@ -676,10 +676,10 @@
     "area": "神奈川",
     "latitude": 35.315694,
     "longitude": 139.469982,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170010",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線202°）"
   },
   {
     "name": "マック前",
@@ -687,10 +687,10 @@
     "area": "神奈川",
     "latitude": 35.31407472,
     "longitude": 139.4719506,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170014",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線207°）"
   },
   {
     "name": "地下道前",
@@ -698,10 +698,10 @@
     "area": "神奈川",
     "latitude": 35.3155,
     "longitude": 139.4615,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170017",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線195°）"
   },
   {
     "name": "辻堂正面",
@@ -710,9 +710,9 @@
     "latitude": 35.31801417,
     "longitude": 139.4531964,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170020",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線189°）"
   },
   {
     "name": "辻堂第2駐車場前",
@@ -721,9 +721,9 @@
     "latitude": 35.31866639,
     "longitude": 139.4437069,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170023",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線184°）"
   },
   {
     "name": "汐小前",
@@ -732,9 +732,9 @@
     "latitude": 35.31915222,
     "longitude": 139.4361806,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170024",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線181°）"
   },
   {
     "name": "チサン",
@@ -743,9 +743,9 @@
     "latitude": 35.31927472,
     "longitude": 139.4332194,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170025",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線178°）"
   },
   {
     "name": "パーク",
@@ -753,10 +753,10 @@
     "area": "神奈川",
     "latitude": 35.31675361,
     "longitude": 139.4177483,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170027",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線160°）"
   },
   {
     "name": "平塚生コン前",
@@ -786,10 +786,10 @@
     "area": "神奈川",
     "latitude": 35.31158833,
     "longitude": 139.3272186,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170042",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線162°）"
   },
   {
     "name": "大磯",
@@ -808,10 +808,10 @@
     "area": "神奈川",
     "latitude": 35.308375,
     "longitude": 139.3186461,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170044",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線111°）・地図で確認"
   },
   {
     "name": "吉浜地引寄り",
@@ -819,10 +819,10 @@
     "area": "神奈川",
     "latitude": 35.14952111,
     "longitude": 139.1205275,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170047",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線158°）"
   },
   {
     "name": "湯河原吉浜",
@@ -830,10 +830,10 @@
     "area": "神奈川",
     "latitude": 35.14952111,
     "longitude": 139.1205275,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=07&pinpoint=01170045",
-    "note": "auto-generated from nationwide_points.json (湘南)"
+    "note": "auto-generated from nationwide_points.json (湘南) / 2026-11 OSM海岸線で再調査（法線158°）"
   },
   {
     "name": "宇佐美海岸",
@@ -841,10 +841,10 @@
     "area": "静岡",
     "latitude": 35.004163,
     "longitude": 139.08494,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=08&pinpoint=09200011",
-    "note": "auto-generated from nationwide_points.json (伊豆・伊東)"
+    "note": "auto-generated from nationwide_points.json (伊豆・伊東) / 2026-11 OSM海岸線で再調査（法線109°）"
   },
   {
     "name": "白浜",
@@ -885,10 +885,10 @@
     "area": "静岡",
     "latitude": 34.65373861,
     "longitude": 138.9203811,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=08&pinpoint=01200009",
-    "note": "auto-generated from nationwide_points.json (伊豆・伊東)"
+    "note": "auto-generated from nationwide_points.json (伊豆・伊東) / 2026-11 OSM海岸線で再調査（法線143°）"
   },
   {
     "name": "静波",
@@ -896,10 +896,10 @@
     "area": "静岡",
     "latitude": 34.73173778,
     "longitude": 138.2331561,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200012",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線133°）"
   },
   {
     "name": "片浜",
@@ -907,10 +907,10 @@
     "area": "静岡",
     "latitude": 34.71461278,
     "longitude": 138.2174064,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200013",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線115°）"
   },
   {
     "name": "御前崎・メロン",
@@ -918,10 +918,10 @@
     "area": "静岡",
     "latitude": 34.59838389,
     "longitude": 138.2135869,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=02200011",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線197°）"
   },
   {
     "name": "御前崎・メイン",
@@ -930,9 +930,9 @@
     "latitude": 34.59990278,
     "longitude": 138.2065486,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200014",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線189°）"
   },
   {
     "name": "御前崎・坂下",
@@ -941,9 +941,9 @@
     "latitude": 34.60071528,
     "longitude": 138.2007981,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=02200009",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線184°）"
   },
   {
     "name": "豊浜",
@@ -952,9 +952,9 @@
     "latitude": 34.66699361,
     "longitude": 137.9128361,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200019",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線171°）"
   },
   {
     "name": "中田島海岸（凧場）",
@@ -962,10 +962,10 @@
     "area": "静岡",
     "latitude": 34.66194611,
     "longitude": 137.7259828,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200023",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線191°）"
   },
   {
     "name": "舞阪灯台前",
@@ -974,9 +974,9 @@
     "latitude": 34.67352333,
     "longitude": 137.6519967,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200026",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線187°）"
   },
   {
     "name": "新居浜",
@@ -985,9 +985,9 @@
     "latitude": 34.68001722,
     "longitude": 137.5694275,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200028",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線179°）"
   },
   {
     "name": "潮見坂",
@@ -996,9 +996,9 @@
     "latitude": 34.67782917,
     "longitude": 137.5281214,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=09&pinpoint=01200048",
-    "note": "auto-generated from nationwide_points.json (静岡・浜松)"
+    "note": "auto-generated from nationwide_points.json (静岡・浜松) / 2026-11 OSM海岸線で再調査（法線175°）"
   },
   {
     "name": "小松原",
@@ -1007,9 +1007,9 @@
     "latitude": 34.667,
     "longitude": 137.439,
     "beach_direction": "南南東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=10&pinpoint=01210028",
-    "note": "auto-generated from nationwide_points.json (伊良湖)"
+    "note": "auto-generated from nationwide_points.json (伊良湖) / 2026-11 OSM海岸線で再調査（法線168°）"
   },
   {
     "name": "寺沢",
@@ -1018,9 +1018,9 @@
     "latitude": 34.6656525,
     "longitude": 137.4301242,
     "beach_direction": "南南東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=10&pinpoint=01210001",
-    "note": "auto-generated from nationwide_points.json (伊良湖)"
+    "note": "auto-generated from nationwide_points.json (伊良湖) / 2026-11 OSM海岸線で再調査（法線167°）"
   },
   {
     "name": "百々",
@@ -1029,9 +1029,9 @@
     "latitude": 34.64012861,
     "longitude": 137.3120642,
     "beach_direction": "南南東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=10&pinpoint=01210014",
-    "note": "auto-generated from nationwide_points.json (伊良湖)"
+    "note": "auto-generated from nationwide_points.json (伊良湖) / 2026-11 OSM海岸線で再調査（法線164°）"
   },
   {
     "name": "チキン",
@@ -1040,9 +1040,9 @@
     "latitude": 34.62614528,
     "longitude": 137.2595786,
     "beach_direction": "南南東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=10&pinpoint=01210012",
-    "note": "auto-generated from nationwide_points.json (伊良湖)"
+    "note": "auto-generated from nationwide_points.json (伊良湖) / 2026-11 OSM海岸線で再調査（法線161°）"
   },
   {
     "name": "ロングビーチ",
@@ -1051,9 +1051,9 @@
     "latitude": 34.61329,
     "longitude": 137.2132731,
     "beach_direction": "南南東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=10&pinpoint=01210005",
-    "note": "auto-generated from nationwide_points.json (伊良湖)"
+    "note": "auto-generated from nationwide_points.json (伊良湖) / 2026-11 OSM海岸線で再調査（法線166°）"
   },
   {
     "name": "ロコ",
@@ -1062,9 +1062,9 @@
     "latitude": 34.60626111,
     "longitude": 137.1934033,
     "beach_direction": "南南東",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=10&pinpoint=01210006",
-    "note": "auto-generated from nationwide_points.json (伊良湖)"
+    "note": "auto-generated from nationwide_points.json (伊良湖) / 2026-11 OSM海岸線で再調査（法線150°）"
   },
   {
     "name": "港",
@@ -1095,9 +1095,9 @@
     "latitude": 34.60332944,
     "longitude": 137.1801425,
     "beach_direction": "南南東",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=10&pinpoint=01210009",
-    "note": "auto-generated from nationwide_points.json (伊良湖)"
+    "note": "auto-generated from nationwide_points.json (伊良湖) / 2026-11 OSM海岸線で再調査（法線166°）"
   },
   {
     "name": "国府ノ浜・テトラ前",
@@ -1105,10 +1105,10 @@
     "area": "三重",
     "latitude": 34.34088472,
     "longitude": 136.8799281,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=11&pinpoint=01230004",
-    "note": "auto-generated from nationwide_points.json (伊勢・志摩)"
+    "note": "auto-generated from nationwide_points.json (伊勢・志摩) / 2026-11 OSM海岸線で再調査（法線110°）"
   },
   {
     "name": "国府ノ浜・三角〜ラスタ前",
@@ -1116,10 +1116,10 @@
     "area": "三重",
     "latitude": 34.33455944,
     "longitude": 136.8773103,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "東",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=11&pinpoint=01230014",
-    "note": "auto-generated from nationwide_points.json (伊勢・志摩)"
+    "note": "auto-generated from nationwide_points.json (伊勢・志摩) / 2026-11 OSM海岸線で再調査（法線96°）"
   },
   {
     "name": "国府ノ浜・松林",
@@ -1127,10 +1127,10 @@
     "area": "三重",
     "latitude": 34.32686917,
     "longitude": 136.8781472,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "東北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=11&pinpoint=01230008",
-    "note": "auto-generated from nationwide_points.json (伊勢・志摩)"
+    "note": "auto-generated from nationwide_points.json (伊勢・志摩) / 2026-11 OSM海岸線で再調査（法線75°）"
   },
   {
     "name": "市後浜",
@@ -1138,10 +1138,10 @@
     "area": "三重",
     "latitude": 34.305403,
     "longitude": 136.885455,
-    "beach_direction": "南東",
-    "confidence": "low",
+    "beach_direction": "東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=11&pinpoint=01230001",
-    "note": "auto-generated from nationwide_points.json (伊勢・志摩)"
+    "note": "auto-generated from nationwide_points.json (伊勢・志摩) / 2026-11 OSM海岸線で再調査（法線95°）"
   },
   {
     "name": "磯ノ浦",
@@ -1150,9 +1150,9 @@
     "latitude": 34.25987667,
     "longitude": 135.0911522,
     "beach_direction": "南南西",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=12&pinpoint=01330002",
-    "note": "auto-generated from nationwide_points.json (和歌山)"
+    "note": "auto-generated from nationwide_points.json (和歌山) / 2026-11 OSM海岸線で再調査（法線200°）"
   },
   {
     "name": "磯ノ浦2",
@@ -1161,9 +1161,9 @@
     "latitude": 34.25987667,
     "longitude": 135.0911522,
     "beach_direction": "南南西",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=12&pinpoint=01330028",
-    "note": "auto-generated from nationwide_points.json (和歌山)"
+    "note": "auto-generated from nationwide_points.json (和歌山) / 2026-11 OSM海岸線で再調査（法線200°）"
   },
   {
     "name": "白浜海水浴場",
@@ -1172,9 +1172,9 @@
     "latitude": 33.540626,
     "longitude": 134.29445,
     "beach_direction": "南",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=13&pinpoint=09420008",
-    "note": "auto-generated from nationwide_points.json (四国)"
+    "note": "auto-generated from nationwide_points.json (四国) / 2026-11 OSM海岸線で再調査（法線173°）・地図で確認"
   },
   {
     "name": "生見",
@@ -1182,10 +1182,10 @@
     "area": "徳島",
     "latitude": 33.52671,
     "longitude": 134.2836786,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=13&pinpoint=01420001",
-    "note": "auto-generated from nationwide_points.json (四国)"
+    "note": "auto-generated from nationwide_points.json (四国) / 2026-11 OSM海岸線で再調査（法線104°）・地図で確認"
   },
   {
     "name": "生見右側",
@@ -1193,10 +1193,10 @@
     "area": "徳島",
     "latitude": 33.52671,
     "longitude": 134.2836786,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=13&pinpoint=01420024",
-    "note": "auto-generated from nationwide_points.json (四国)"
+    "note": "auto-generated from nationwide_points.json (四国) / 2026-11 OSM海岸線で再調査（法線104°）・地図で確認"
   },
   {
     "name": "内妻",
@@ -1215,10 +1215,10 @@
     "area": "徳島",
     "latitude": 33.56689444,
     "longitude": 134.3082689,
-    "beach_direction": "南",
-    "confidence": "low",
+    "beach_direction": "東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=13&pinpoint=01390004",
-    "note": "auto-generated from nationwide_points.json (四国)"
+    "note": "auto-generated from nationwide_points.json (四国) / 2026-11 OSM海岸線で再調査（法線87°）・地図で確認"
   },
   {
     "name": "汐入川河口",
@@ -1227,9 +1227,9 @@
     "latitude": 33.87823667,
     "longitude": 130.6012417,
     "beach_direction": "北",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430004",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線354°）"
   },
   {
     "name": "波津漁港",
@@ -1237,10 +1237,10 @@
     "area": "福岡",
     "latitude": 33.88277917,
     "longitude": 130.5665875,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430005",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線56°）"
   },
   {
     "name": "さつき松原",
@@ -1248,10 +1248,10 @@
     "area": "福岡",
     "latitude": 33.86077639,
     "longitude": 130.5181144,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430023",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線319°）"
   },
   {
     "name": "釣川河口",
@@ -1259,10 +1259,10 @@
     "area": "福岡",
     "latitude": 33.85320333,
     "longitude": 130.5000472,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430007",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線344°）"
   },
   {
     "name": "三苫",
@@ -1270,10 +1270,10 @@
     "area": "福岡",
     "latitude": 33.70352778,
     "longitude": 130.4169203,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "西北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430010",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線291°）"
   },
   {
     "name": "奈多",
@@ -1281,10 +1281,10 @@
     "area": "福岡",
     "latitude": 33.69649417,
     "longitude": 130.4100536,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430011",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線312°）"
   },
   {
     "name": "二見ヶ浦",
@@ -1303,10 +1303,10 @@
     "area": "福岡",
     "latitude": 33.63488083,
     "longitude": 130.1882244,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430015",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線337°）"
   },
   {
     "name": "野北",
@@ -1314,10 +1314,10 @@
     "area": "福岡",
     "latitude": 33.599125,
     "longitude": 130.1518322,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430017",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線314°）"
   },
   {
     "name": "芥屋",
@@ -1325,10 +1325,10 @@
     "area": "福岡",
     "latitude": 33.59394167,
     "longitude": 130.1134658,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=15&pinpoint=01430018",
-    "note": "auto-generated from nationwide_points.json (福岡周辺)"
+    "note": "auto-generated from nationwide_points.json (福岡周辺) / 2026-11 OSM海岸線で再調査（法線31°）"
   },
   {
     "name": "江口浜",
@@ -1347,10 +1347,10 @@
     "area": "秋田",
     "latitude": 39.34661111,
     "longitude": 139.9982644,
-    "beach_direction": "北北西",
-    "confidence": "low",
+    "beach_direction": "西北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=17&pinpoint=01060010",
-    "note": "auto-generated from nationwide_points.json (日本海北部)"
+    "note": "auto-generated from nationwide_points.json (日本海北部) / 2026-11 OSM海岸線で再調査（法線290°）"
   },
   {
     "name": "五十嵐浜",
@@ -1359,9 +1359,9 @@
     "latitude": 37.87258361,
     "longitude": 138.9310456,
     "beach_direction": "北北西",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=17&pinpoint=01240007",
-    "note": "auto-generated from nationwide_points.json (日本海北部)"
+    "note": "auto-generated from nationwide_points.json (日本海北部) / 2026-11 OSM海岸線で再調査（法線336°）"
   },
   {
     "name": "郷津",
@@ -1369,10 +1369,10 @@
     "area": "新潟",
     "latitude": 37.16984111,
     "longitude": 138.2038881,
-    "beach_direction": "北北西",
-    "confidence": "low",
+    "beach_direction": "北北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=17&pinpoint=01240021",
-    "note": "auto-generated from nationwide_points.json (日本海北部)"
+    "note": "auto-generated from nationwide_points.json (日本海北部) / 2026-11 OSM海岸線で再調査（法線17°）"
   },
   {
     "name": "大浜(内灘)",
@@ -1380,10 +1380,10 @@
     "area": "石川",
     "latitude": 36.64425056,
     "longitude": 136.6259767,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01260008",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線311°）"
   },
   {
     "name": "徳光",
@@ -1391,10 +1391,10 @@
     "area": "石川",
     "latitude": 36.54039833,
     "longitude": 136.5313053,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01260011",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線306°）"
   },
   {
     "name": "三国五木",
@@ -1402,10 +1402,10 @@
     "area": "福井",
     "latitude": 36.13603778,
     "longitude": 136.0729908,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "西北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01270002",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線289°）・地図で確認"
   },
   {
     "name": "三国新港",
@@ -1413,10 +1413,10 @@
     "area": "福井",
     "latitude": 36.15083583,
     "longitude": 136.0909725,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01270003",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線304°）"
   },
   {
     "name": "鳥居ヶ浜",
@@ -1425,9 +1425,9 @@
     "latitude": 35.49034139,
     "longitude": 135.5595303,
     "beach_direction": "北",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01270005",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線2°）"
   },
   {
     "name": "難波江",
@@ -1435,10 +1435,10 @@
     "area": "福井",
     "latitude": 35.50501583,
     "longitude": 135.5097483,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "東北東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01270007",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線74°）・地図で確認"
   },
   {
     "name": "高嶋",
@@ -1446,10 +1446,10 @@
     "area": "京都",
     "latitude": 35.75483639,
     "longitude": 135.1633358,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01290004",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線324°）"
   },
   {
     "name": "八丁浜",
@@ -1469,9 +1469,9 @@
     "latitude": 35.52609694,
     "longitude": 134.1168667,
     "beach_direction": "北",
-    "confidence": "low",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01370007",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線357°）"
   },
   {
     "name": "小沢見",
@@ -1490,10 +1490,10 @@
     "area": "島根",
     "latitude": 34.93555222,
     "longitude": 132.1063042,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01360008",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線308°）"
   },
   {
     "name": "大塚",
@@ -1501,10 +1501,10 @@
     "area": "島根",
     "latitude": 34.69879,
     "longitude": 131.8263244,
-    "beach_direction": "北",
-    "confidence": "low",
+    "beach_direction": "北北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01360010",
-    "note": "auto-generated from nationwide_points.json (日本海西部)"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線334°）"
   },
   {
     "name": "間々下（新島）",
@@ -1512,10 +1512,10 @@
     "area": "東京(伊豆諸島)",
     "latitude": 34.35824611,
     "longitude": 139.2457008,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01150016",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線259°）・地図で確認"
   },
   {
     "name": "前浜Ｂ堤（新島）",
@@ -1523,10 +1523,10 @@
     "area": "東京(伊豆諸島)",
     "latitude": 34.37347861,
     "longitude": 139.2501642,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01150018",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線316°）・地図で確認"
   },
   {
     "name": "淡井浦（新島）",
@@ -1546,9 +1546,9 @@
     "latitude": 34.37879167,
     "longitude": 139.2757417,
     "beach_direction": "東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01150013",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線93°）"
   },
   {
     "name": "ヘリ下（新島）",
@@ -1557,9 +1557,9 @@
     "latitude": 34.36866111,
     "longitude": 139.27557,
     "beach_direction": "東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01150014",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線91°）"
   },
   {
     "name": "シークレット（新島）",
@@ -1568,9 +1568,9 @@
     "latitude": 34.35342778,
     "longitude": 139.2753983,
     "beach_direction": "東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01150015",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線89°）"
   },
   {
     "name": "堀切（新島）",
@@ -1579,9 +1579,9 @@
     "latitude": 34.356,
     "longitude": 139.2756,
     "beach_direction": "東",
-    "confidence": "low",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01150050",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線87°）"
   },
   {
     "name": "イセキ（種子島）",
@@ -1589,10 +1589,10 @@
     "area": "鹿児島",
     "latitude": 30.76923722,
     "longitude": 131.0724092,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "東南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01490026",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線106°）"
   },
   {
     "name": "風本（種子島）",
@@ -1600,10 +1600,10 @@
     "area": "鹿児島",
     "latitude": 30.69117944,
     "longitude": 131.0740186,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01490013",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線142°）・地図で確認"
   },
   {
     "name": "浅川（種子島）",
@@ -1633,10 +1633,10 @@
     "area": "鹿児島",
     "latitude": 30.69247111,
     "longitude": 130.9623314,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "北西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01490025",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線313°）・地図で確認"
   },
   {
     "name": "スーサイド（沖縄本島）",
@@ -1644,10 +1644,10 @@
     "area": "沖縄",
     "latitude": 26.07914167,
     "longitude": 127.6840281,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南東",
+    "confidence": "high",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01500004",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線142°）"
   },
   {
     "name": "ボウル（沖縄本島）",
@@ -1655,9 +1655,9 @@
     "area": "沖縄",
     "latitude": 26.32338333,
     "longitude": 127.7461267,
-    "beach_direction": "東",
-    "confidence": "low",
+    "beach_direction": "南南西",
+    "confidence": "medium",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=20&pinpoint=01500008",
-    "note": "auto-generated from nationwide_points.json (アイランド)"
+    "note": "auto-generated from nationwide_points.json (アイランド) / 2026-11 OSM海岸線で再調査（法線213°）・地図で確認"
   }
 ]
