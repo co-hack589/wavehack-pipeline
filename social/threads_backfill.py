@@ -21,6 +21,10 @@ Facebook ページ「Wave Hack」へ出し直す。
 --budget-minutes（ジョブの持ち時間）を超えそうなら次を出さずに終わり、残り件数を GITHUB_OUTPUT の remaining に書く
 （ワークフローがそれを見て自分自身をもう一度起動する）。
 
+対象一覧は1本ごとに Instagram から取り直すので、実行中に Instagram に出た新しい回も番号順の最後に入る。
+通常投稿（edu/publish_edu.py）は、前の回がまだ無い・この実行が動いている間は FB / Threads に出さず保留し、
+このワークフローを起動する（実行中ならその後に並ぶ）。保留された回はこちらが番号順に出す。
+
 THREADS_ENABLED / FB_REELS_ENABLED（通常投稿の停止スイッチ）には依存しない。投稿するかどうかは --dry-run で決める。
 環境変数: IG_USER_ID / IG_ACCESS_TOKEN / IG_API_VERSION、THREADS_ACCESS_TOKEN、FB_PAGE_TOKEN、CLOUDFLARE_*（R2）、SLACK_BOT_TOKEN
 Facebook の制限: 3〜90秒の動画、API 投稿は24時間で30本まで（通常の投稿と合算）。

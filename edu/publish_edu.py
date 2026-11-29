@@ -14,6 +14,8 @@
 環境変数: IG_USER_ID / IG_ACCESS_TOKEN / WAVEHACK_API_URL / WAVEHACK_CRON_SECRET
   FB_PAGE_TOKEN / FB_REELS_ENABLED — Instagram に出せたら同じ動画・キャプションを Facebook ページにも出す（social/fb_reels.py）
   THREADS_ACCESS_TOKEN / THREADS_ENABLED — 同じく Threads にも出す（social/threads_posts.py）
+    FB / Threads は番号順に出す: その投稿先に前の回（#N-1）がまだ無い・threads-backfill が実行中なら出さずに保留し、
+    Slack に知らせて threads-backfill を起動する（GH_TOKEN。バックフィルが後から番号順に出す）
   SLACK_BOT_TOKEN — あれば予告のあと、予告と同じスレッドに mp4 を直接上げる（Slack 内で再生できる。無い・失敗ならリンクのみ）
   EDU_PREVIEW_MODE — run（既定。GitHub Actions の実行ページ＝動画の artifact）/ r2（R2 social/ に mp4 を置き
                      https://wavehack.surf/api/social/<file> で配信。フロントの /api/social が mp4 に対応してから使う）
@@ -34,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "reel"))
 sys.path.insert(0, str(HERE.parent / "social"))
 import fb_reels  # noqa: E402
+import slack_files  # noqa: E402
 import threads_posts  # noqa: E402
 from slack_files import share_video  # noqa: E402
 from social_api import SocialApi  # noqa: E402
@@ -239,8 +242,7 @@ def do_publish(api: SocialApi, ig: IG, idea_id: str, ep: dict, video: Path, thum
     if found:
         print("投稿済みのためスキップ（記録だけする）:", head)
         api.posted(idea_id, *found)
-        fb_reels.crosspost(video, text)  # 前回 Instagram の後で止まっていた分（Facebook 側も投稿済みなら何もしない）
-        threads_posts.crosspost(video, text)  # Threads も同じ（投稿済みなら何もしない）
+        crosspost_in_order(video, text, ep["no"])  # 前回 Instagram の後で止まっていた分（投稿済みの投稿先は何もしない）
         return "recorded"
     try:
         media_id = publish(ig, video, text, thumb_ms,
@@ -269,9 +271,89 @@ def do_publish(api: SocialApi, ig: IG, idea_id: str, ep: dict, video: Path, thum
                 raise
             time.sleep(60)
     print("published", media_id, permalink, time.strftime("%H:%M"), flush=True)
-    fb_reels.crosspost(video, text)  # 失敗しても警告だけ（Instagram の結果は変えない）
-    threads_posts.crosspost(video, text)  # 同上
+    crosspost_in_order(video, text, ep["no"])  # 失敗しても警告だけ（Instagram の結果は変えない）
     return "published"
+
+
+# ---------------------------------------------------------------- Threads / Facebook は番号順に出す
+BACKFILL_WORKFLOW = "threads-backfill.yml"
+# (名前, モジュール, 表示名)。名前は threads_backfill.TARGETS のキー（一覧の取り方を共有する）
+CROSSPOST_TARGETS = (("facebook", fb_reels, "Facebook"), ("threads", threads_posts, "Threads"))
+
+
+def _gh(args: list[str], timeout: int = 60) -> subprocess.CompletedProcess | None:
+    """gh を GITHUB_TOKEN で呼ぶ（Actions の中だけ）。使えなければ None。"""
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if not repo or not (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")):
+        return None
+    try:
+        return subprocess.run(["gh", *args, "--repo", repo], check=True, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as e:
+        err = getattr(e, "stderr", "") or ""
+        print("::warning::gh に失敗:", (str(e) + " " + err)[:300], flush=True)
+        return None
+
+
+def backfill_active() -> bool:
+    """threads-backfill が実行中・待機中か（そのときはバックフィルに任せ、通常投稿からは出さない）。分からなければ False。"""
+    r = _gh(["run", "list", "--workflow", BACKFILL_WORKFLOW, "--limit", "20", "--json", "status"])
+    if r is None:
+        return False
+    try:
+        return any(x.get("status") != "completed" for x in json.loads(r.stdout or "[]"))
+    except (ValueError, AttributeError):
+        return False
+
+
+def dispatch_backfill() -> bool:
+    """保留した回を後から番号順に出すため threads-backfill を起動する（実行中なら concurrency でその後に並ぶ）。
+    バックフィルは毎回 Instagram から一覧を取り直し、投稿先ごとに無い回を番号順に出す。"""
+    ref = os.environ.get("GITHUB_REF_NAME", "").strip() or "main"
+    return _gh(["workflow", "run", BACKFILL_WORKFLOW, "--ref", ref, "-f", "dry_run=false", "-f", "targets=threads,facebook",
+                "-f", "max_posts=0", "-f", "interval_minutes=60", "-f", "deadline="]) is not None
+
+
+def order_block(name: str, no: int, active: bool) -> str | None:
+    """その投稿先に #no を今出してはいけない理由。出してよい（または投稿済みで出す必要がない）なら None。"""
+    import threads_backfill  # 一覧（全ページ）の取り方と「#NN」の読み方を共有する
+    try:
+        nos = {threads_backfill.edu_no(h) for h in threads_backfill.TARGETS[name]().heads()}
+    except Exception as e:  # noqa: BLE001  確かめられないときは順番を崩さないよう出さない（バックフィルに任せる）
+        return f"投稿済みの一覧を取れない（{str(e)[:120]}）"
+    if no in nos:
+        return None  # 投稿済み（crosspost が重複を見て何もしない）
+    if active:
+        return "バックフィル実行中"
+    if no > 1 and no - 1 not in nos:
+        return f"#{no - 1:02d} がまだ無い"
+    return None
+
+
+def crosspost_in_order(video: Path, text: str, no: int) -> dict[str, str]:
+    """Facebook / Threads に出す。ただしその投稿先に前の回（#no-1）がまだ無ければ出さずに保留し、
+    Slack に知らせて threads-backfill を起動する（バックフィルが番号順に後から出す）。Instagram には影響しない。
+    投稿先ごとに "sent"（crosspost に渡した）/ "held"（保留）を返す。"""
+    enabled = [(n, m, label) for n, m, label in CROSSPOST_TARGETS if m.enabled()]
+    active = backfill_active() if enabled else False
+    result: dict[str, str] = {}
+    held: list[tuple[str, str]] = []
+    for name, mod, label in CROSSPOST_TARGETS:
+        if (name, mod, label) in enabled:
+            why = order_block(name, no, active)
+            if why:
+                print(f"::warning::{label}: #{no:02d} は保留（{why}）。バックフィルで後から番号順に出す", flush=True)
+                held.append((label, why))
+                result[name] = "held"
+                continue
+        mod.crosspost(video, text)  # 無効なら crosspost 自身が何もしない
+        result[name] = "sent"
+    if held:
+        started = dispatch_backfill()
+        detail = " / ".join(f"{label}: {why}" for label, why in held)
+        follow = "threads-backfill を起動した" if started else "threads-backfill を起動できなかったので手動で起動してください"
+        slack_files.notify(f"{first_line(text)} は {'・'.join(l for l, _ in held)} への投稿を保留（前の回から番号順に出すため）。"
+                           f"バックフィルで後から出す（{detail}。{follow}）")
+    return result
 
 
 def main() -> int:
