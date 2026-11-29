@@ -1,0 +1,23 @@
+# 手動用: FB_PAGE_TOKEN の種類・権限・期限だけを確認する（値は出さない）
+name: fb-token-check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      T: ${{ secrets.FB_PAGE_TOKEN }}
+    steps:
+      - name: Check
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          t = os.environ["T"].strip()
+          q = urllib.parse.urlencode({"input_token": t, "access_token": t})
+          d = json.load(urllib.request.urlopen(f"https://graph.facebook.com/v26.0/debug_token?{q}"))["data"]
+          keep = {k: d.get(k) for k in ("type", "is_valid", "expires_at", "data_access_expires_at", "profile_id", "scopes", "application")}
+          print(json.dumps(keep, ensure_ascii=False, indent=1))
+          PY
