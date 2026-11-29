@@ -36,15 +36,40 @@ MEDIA = [
 ]
 
 
+class FakeTarget:
+    def __init__(self, name, heads, log, fail=False):
+        self.name = self.label = name
+        self._heads = heads
+        self.log = log
+        self.fail = fail
+
+    def heads(self):
+        return set(self._heads)
+
+    def post(self, video, caption):
+        if self.fail:
+            raise RuntimeError("boom")
+        head = caption.split("\n", 1)[0]
+        self._heads.add(head)
+        self.log.append((self.name, B.edu_no(head)))
+        return f"{self.name}-{B.edu_no(head)}"
+
+    def link(self, pid):
+        return f"https://example/{pid}"
+
+    def sanitize(self, e):
+        return str(e)
+
+
 class Selection(unittest.TestCase):
     def test_edu_reels_sorted_unique(self):
         got = B.edu_reels(MEDIA)
         self.assertEqual([m["no"] for m in got], [1, 2, 12])
         self.assertEqual(got[0]["head"], "🌊 波予報の読み方 #01｜うねり")
 
-    def test_pending_skips_posted(self):
-        heads = {"🌊 波予報の読み方 #01｜うねり", "関係ない投稿"}
-        self.assertEqual([m["no"] for m in B.pending(MEDIA, heads)], [2, 12])
+    def test_plan_per_target(self):
+        p = B.plan(MEDIA, {"threads": {"🌊 波予報の読み方 #01｜うねり"}, "facebook": {"🌊 波予報の読み方 #12｜うねり"}})
+        self.assertEqual([(m["no"], m["missing"]) for m in p], [(1, ["facebook"]), (2, ["threads", "facebook"]), (12, ["threads"])])
 
     def test_edu_no(self):
         self.assertEqual(B.edu_no("🌊 波予報の読み方 #07｜風"), 7)
@@ -65,21 +90,24 @@ class Wait(unittest.TestCase):
 
 class Run(unittest.TestCase):
     def setUp(self):
-        self.heads = set()
-        self.posted = []
+        self.heads = {"threads": set(), "facebook": set()}
+        self.log = []
         self.slept = []
+        self.fail = set()
+        self.downloads = []
 
-        def fake_post(item, workdir, retry_after=0):
-            self.posted.append(item["no"])
-            self.heads.add(item["head"])
-            return f"t{item['no']}"
+        def dl(url, dest):
+            self.downloads.append(url)
+            return dest
 
         self.patches = [
             patch.object(B, "ig_media", lambda: MEDIA),
-            patch.object(B, "threads_heads", lambda th: set(self.heads)),
-            patch.object(B, "post_with_retry", fake_post),
-            patch.object(B, "permalink", lambda th, tid: f"https://www.threads.com/@wavehack_jp/post/{tid}"),
-            patch.object(B.T, "Threads", lambda: object()),
+            patch.object(B, "download", dl),
+            patch.object(B.T, "RETRY_AFTER_SEC", 0),
+            patch.object(B.time, "sleep", lambda s: None),
+            patch.object(B.slack_files, "notify", lambda text: True),
+            patch.dict(B.TARGETS, {n: (lambda n=n: FakeTarget(n, self.heads[n], self.log, n in self.fail))
+                                   for n in ("threads", "facebook")}),
             patch.dict(os.environ, {"GITHUB_OUTPUT": ""}),
         ]
         for p in self.patches:
@@ -89,9 +117,9 @@ class Run(unittest.TestCase):
         for p in self.patches:
             p.stop()
 
-    def go(self, **kw):
+    def go(self, targets=("threads", "facebook"), **kw):
         args = dict(dry=False, max_posts=0, interval_min=60, deadline=None, budget_min=320,
-                    sleep=self.slept.append, clock=lambda: 0)
+                    targets=list(targets), sleep=self.slept.append, clock=lambda: 0)
         args.update(kw)
         with contextlib.redirect_stdout(io.StringIO()) as out:
             rc = B.run(**args)
@@ -99,55 +127,61 @@ class Run(unittest.TestCase):
 
     def test_dry_run_posts_nothing(self):
         rc, out = self.go(dry=True)
-        self.assertEqual(rc, 0)
-        self.assertEqual(self.posted, [])
-        self.assertIn("未投稿の教育リール: 3件", out)
+        self.assertEqual((rc, self.log), (0, []))
+        self.assertIn("未投稿の教育リール（threads, facebook）: 3件", out)
 
-    def test_max_posts_one(self):
+    def test_max_posts_one_goes_to_both(self):
         rc, _ = self.go(max_posts=1)
-        self.assertEqual((rc, self.posted, self.slept), (0, [1], []))
+        self.assertEqual((rc, self.log, self.slept), (0, [("threads", 1), ("facebook", 1)], []))
+        self.assertEqual(len(self.downloads), 1)  # 動画は1回だけ落とす
 
     def test_all_in_order_with_interval(self):
-        rc, _ = self.go()
-        self.assertEqual(self.posted, [1, 2, 12])
+        self.go()
+        self.assertEqual([no for _, no in self.log], [1, 1, 2, 2, 12, 12])
         self.assertEqual(self.slept, [3600, 3600])
 
-    def test_resume_without_duplicates(self):
-        self.heads.add("🌊 波予報の読み方 #01｜うねり")
+    def test_resume_and_skip_already_on_facebook(self):
+        self.heads["threads"].add("🌊 波予報の読み方 #01｜うねり")
+        self.heads["facebook"].add("🌊 波予報の読み方 #12｜うねり")  # 通常投稿で既に出ている
         self.go()
-        self.assertEqual(self.posted, [2, 12])
+        self.assertEqual(self.log, [("facebook", 1), ("threads", 2), ("facebook", 2), ("threads", 12)])
+
+    def test_threads_only(self):
+        self.go(targets=["threads"])
+        self.assertEqual(self.log, [("threads", 1), ("threads", 2), ("threads", 12)])
 
     def test_budget_stops(self):
         rc, out = self.go(budget_min=30)
-        self.assertEqual(self.posted, [1])
+        self.assertEqual([no for _, no in self.log], [1, 1])
         self.assertIn("残り 2件", out)
 
-    def test_failure_stops(self):
-        with patch.object(B, "post_with_retry", lambda item, workdir: None):
-            rc, _ = self.go()
+    def test_one_target_fails_other_continues(self):
+        self.fail.add("facebook")
+        rc, out = self.go()
         self.assertEqual(rc, 1)
+        self.assertEqual(self.log, [("threads", 1), ("threads", 2), ("threads", 12)])
+        self.assertIn("失敗で止めた投稿先: facebook", out)
 
 
 class Retry(unittest.TestCase):
     def test_retry_then_notify(self):
         item = B.edu_reels(MEDIA)[0]
-        with patch.object(B, "post_one", side_effect=RuntimeError("boom")), \
+        tgt = FakeTarget("facebook", set(), [], fail=True)
+        with patch.object(B, "download", lambda url, dest: dest), \
              patch.object(B, "ig_media", lambda: MEDIA), \
-             patch.object(B.T, "Threads", lambda: object()), \
              patch.object(B.slack_files, "notify") as notify, \
              contextlib.redirect_stdout(io.StringIO()):
-            self.assertIsNone(B.post_with_retry(item, Path("."), retry_after=0))
+            self.assertIsNone(B.post_with_retry(tgt, dict(item), Path("."), retry_after=0))
         notify.assert_called_once()
         self.assertIn("#01", notify.call_args[0][0])
 
-    def test_already_posted_skips(self):
-        item = B.edu_reels(MEDIA)[0]
-
-        class Th:
-            def recent_heads(self, n):
-                return {item["head"]}
-
-        self.assertEqual(B.post_one(Th(), item, Path(".")), "posted")
+    def test_no_media_url(self):
+        item = {**B.edu_reels(MEDIA)[0], "media_url": None}
+        tgt = FakeTarget("threads", set(), [])
+        with patch.object(B, "ig_media", lambda: []), patch.object(B.slack_files, "notify") as notify, \
+             contextlib.redirect_stdout(io.StringIO()):
+            self.assertIsNone(B.post_with_retry(tgt, item, Path("."), retry_after=0))
+        self.assertIn("media_url", notify.call_args[0][0])
 
 
 if __name__ == "__main__":

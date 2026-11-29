@@ -1,9 +1,10 @@
-# 手動用: Instagram に出した教育シリーズ「波予報の読み方」を、Threads（@wavehack_jp）に #01 から番号順に出し直す。
+# 手動用: Instagram に出した教育シリーズ「波予報の読み方」を、Threads（@wavehack_jp）と Facebook ページ「Wave Hack」に
+#   #01 から番号順に出し直す（targets で投稿先を選ぶ。投稿先ごとに、まだ無い回だけ出す）。
 #   social/threads_backfill.py が1本出す → 間隔を待つ → … をジョブの持ち時間（約5時間20分）まで繰り返す。
 #   残りがあれば最後に自分自身を同じ入力で起動し直す（GITHUB_TOKEN でも workflow_dispatch は新しい実行を作る）。
-#   投稿済みかは毎回 Threads の本文1行目で確かめるので、途中で落ちても再実行で続きから（重複なし）。
+#   投稿済みかは毎回それぞれの投稿先の本文1行目で確かめるので、途中で落ちても再実行で続きから（重複なし）。
 #   deadline を入れると、残りが締め切りまでに収まるよう間隔を自動で詰める。
-# THREADS_ENABLED（通常投稿の停止スイッチ）には依存しない。dry_run で制御する。
+# THREADS_ENABLED / FB_REELS_ENABLED（通常投稿の停止スイッチ）には依存しない。dry_run で制御する。
 name: threads-backfill
 on:
   workflow_dispatch:
@@ -12,6 +13,10 @@ on:
         description: '投稿せず対象一覧だけ表示'
         type: boolean
         default: true
+      targets:
+        description: '投稿先（カンマ区切り）: threads,facebook'
+        type: string
+        default: 'threads,facebook'
       max_posts:
         description: 'この実行で出す最大本数（0 = 全部）'
         type: string
@@ -42,6 +47,7 @@ jobs:
       IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
       IG_API_VERSION: v26.0
       THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
@@ -52,20 +58,23 @@ jobs:
         id: run
         env:
           DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+          TARGETS: ${{ inputs.targets }}
           MAX_POSTS: ${{ inputs.max_posts }}
           INTERVAL: ${{ inputs.interval_minutes }}
           DEADLINE: ${{ inputs.deadline }}
         run: |
-          python3 social/threads_backfill.py $DRY --max-posts "${MAX_POSTS:-0}" \
+          python3 social/threads_backfill.py $DRY --targets "${TARGETS:-threads,facebook}" --max-posts "${MAX_POSTS:-0}" \
             --interval-minutes "${INTERVAL:-60}" --deadline "$DEADLINE" --budget-minutes 320
 
       - name: Continue in a new run
-        if: success() && !inputs.dry_run && steps.run.outputs.remaining != '' && steps.run.outputs.remaining != '0'
+        # 片方の投稿先が失敗しても、もう一方の残りがあれば続ける（失敗した投稿先は次の実行でもう一度試す）
+        if: ${{ !cancelled() && !inputs.dry_run && steps.run.outputs.remaining != '' && steps.run.outputs.remaining != '0' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGETS: ${{ inputs.targets }}
           INTERVAL: ${{ inputs.interval_minutes }}
           DEADLINE: ${{ inputs.deadline }}
         run: |
           echo "残り ${{ steps.run.outputs.remaining }}件。続きを起動する"
           gh workflow run threads-backfill.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
-            -f dry_run=false -f max_posts=0 -f interval_minutes="${INTERVAL:-60}" -f deadline="$DEADLINE"
+            -f dry_run=false -f targets="${TARGETS:-threads,facebook}" -f max_posts=0 -f interval_minutes="${INTERVAL:-60}" -f deadline="$DEADLINE"
