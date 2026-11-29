@@ -1435,10 +1435,10 @@
     "area": "福井",
     "latitude": 35.50501583,
     "longitude": 135.5097483,
-    "beach_direction": "東北東",
-    "confidence": "medium",
+    "beach_direction": "北",
+    "confidence": "low",
     "source": "https://www.namidensetsu.com/area/pointdetail.php?surf_gaikyo_area=18&pinpoint=01270007",
-    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線74°）・地図で確認"
+    "note": "auto-generated from nationwide_points.json (日本海西部) / 2026-11 OSM海岸線で再調査（法線74°・湾内で不確か）。冬の北北西うねりの扱いが不明なため従来の北に据え置き"
   },
   {
     "name": "高嶋",
