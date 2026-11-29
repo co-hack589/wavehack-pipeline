@@ -204,6 +204,13 @@ def plan(media: list[dict], heads: dict[str, set[str]]) -> list[dict]:
     return out
 
 
+def backfill_caption(caption: str) -> str:
+    """まとめて出すので「次回 #NN は…毎日18時に更新」の予告行は外す（1行目は重複判定に使うので残す）。"""
+    lines = caption.split("\n")
+    keep = lines[:1] + [l for l in lines[1:] if not l.lstrip().startswith("次回")]
+    return "\n".join(keep).replace("\n\n\n", "\n\n").strip()
+
+
 def post_with_retry(target, item: dict, workdir: Path, retry_after: int = T.RETRY_AFTER_SEC) -> str | None:
     """1つの投稿先に1本。失敗したら retry_after 待って1回だけ再試行（動画は IG から取り直す）。駄目なら Slack に知らせて None。"""
     reason = ""
@@ -217,7 +224,7 @@ def post_with_retry(target, item: dict, workdir: Path, retry_after: int = T.RETR
                 if not url:
                     raise RuntimeError("IG の media_url が無い（著作権のある音源などで取れない可能性）")
                 item["_video"] = download(url, workdir / f"edu{item['no']:02d}.mp4")
-            return target.post(item["_video"], item.get("caption") or "")
+            return target.post(item["_video"], backfill_caption(item.get("caption") or ""))
         except Exception as e:  # noqa: BLE001  片方の投稿先の失敗で他方を止めない
             reason = target.sanitize(e)[:300]
             log(f"::warning::{target.label} バックフィル #{item['no']:02d} 失敗（{attempt}/2）:", reason)

@@ -186,3 +186,13 @@ class Retry(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BackfillCaptionTest(unittest.TestCase):
+    def test_drops_next_episode_line(self):
+        import threads_backfill as B
+        c = "🌊 波予報の読み方 #01｜波の高さ\n\n本文\n\n次回 #02 は「周期」。毎日18時に更新（木曜は週末の波予想）\n\n#波予報の読み方 #サーフィン"
+        out = B.backfill_caption(c)
+        self.assertTrue(out.startswith("🌊 波予報の読み方 #01｜波の高さ"))
+        self.assertNotIn("次回", out)
+        self.assertIn("#波予報の読み方", out)
