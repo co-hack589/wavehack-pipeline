@@ -1,0 +1,105 @@
+name: news-weekly
+
+# ---------------------------------------------------------------------------
+# ニュース「今週の波の振り返り」（/news）を週1本、承認なしで公開する（2026-11-29 運営者の決定）。
+#   R2 archive/daily/（日ごとの要約）を読む → 集計 → テンプレートで本文（LLM なし）→ 本文の数字を集計と照合
+#   → POST /news/articles（wavehack-api が R2 の news/ に書き、Slack #wave-hack-news に流す）
+#   中身は src/wavehack_pipeline/news_weekly.py と scripts/news_weekly_recap.py。
+#
+# 月曜の朝（JST）に数回起動する（GitHub の定期実行は遅れることがある）。
+#   - API に同じ週の記事があれば何もしない（何度起動しても1本）
+#   - 日曜の分が未確定（その日の最後の予報が R2 に反映される前）なら、そのまま成功で終わり、次の起動を待つ（exit 3）
+#   - 最後の起動（JST 15:07）だけ --allow-partial で、欠けた日を本文に書いて公開する
+# 画像: API が写真ライブラリ（kind=weekly）から選ぶ。Codex のイラストは運営者の Mac（wavehack-news-drafter/illustrate.sh）で後から差し替える。
+#
+# Secrets: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET / CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN（R2 を読むだけ）/ SLACK_BOT_TOKEN（失敗通知）
+# Variables: NEWS_WEEKLY_ENABLED — 'true' のときだけ schedule で動く（停止スイッチ。初期値は未設定＝止まっている）
+# 公開リポジトリなので、本文はログに出さない（題と件数だけ）。dry-run の結果は短期間の artifact に置く。
+# ---------------------------------------------------------------------------
+
+on:
+  schedule:
+    # JST 月 07:07 / 09:07 / 11:07 / 15:07（UTC では日曜 22:07〜月曜 06:07）
+    - cron: '7 22 * * 0'
+    - cron: '7 0 * * 1'
+    - cron: '7 2 * * 1'
+    - cron: '7 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      week_start:
+        description: '週の月曜 YYYY-MM-DD（空なら直前の月〜日）'
+        type: string
+        default: ''
+      dry_run:
+        description: 'API に送らず結果を artifact に置くだけ'
+        type: boolean
+        default: true
+      allow_partial:
+        description: '欠けた日・未確定の日があっても作る'
+        type: boolean
+        default: false
+
+concurrency:
+  group: news-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  recap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'workflow_dispatch' || vars.NEWS_WEEKLY_ENABLED == 'true'
+    env:
+      WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
+      WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and publish
+        env:
+          WEEK_START: ${{ inputs.week_start }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          ALLOW_PARTIAL: ${{ (github.event_name == 'workflow_dispatch' && inputs.allow_partial) || github.event.schedule == '7 6 * * 1' }}
+        run: |
+          args=(--store r2)
+          if [ -n "$WEEK_START" ]; then args+=(--week-start "$WEEK_START"); fi
+          if [ "$ALLOW_PARTIAL" = "true" ]; then args+=(--allow-partial); fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--out news-weekly.json --recap-out news-weekly-recap.json)
+          else
+            args+=(--publish)
+          fi
+          set +e
+          python3 scripts/news_weekly_recap.py "${args[@]}"
+          rc=$?
+          set -e
+          if [ "$rc" = "3" ]; then
+            echo "::notice::アーカイブがまだそろっていません。次の起動で作ります"
+            exit 0
+          fi
+          exit "$rc"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('news-weekly.json') != ''
+        with:
+          name: news-weekly-${{ github.run_id }}
+          path: |
+            news-weekly.json
+            news-weekly-recap.json
+          retention-days: 3
+
+  notify-failure:
+    needs: [recap]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "ニュース「今週の波の振り返り」(news-weekly) が失敗しました"
