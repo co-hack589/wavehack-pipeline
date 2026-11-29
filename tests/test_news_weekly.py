@@ -114,9 +114,12 @@ class AggregateAndArticleTest(unittest.TestCase):
         a = self.article
         self.assertEqual(a["slug"], "weekly-2026-11-23")
         self.assertEqual(a["kind"], "weekly")
-        self.assertIn("11/23〜11/29", a["title"])
-        self.assertIn("25日（水）", a["title"])
-        self.assertIn("鳥取・小沢見の88点", a["title"])
+        self.assertTrue(a["title"].startswith("先週の波の振り返り（11/23〜11/29）"))
+        self.assertNotIn("今週の波の振り返り", a["title"])
+        self.assertNotIn("いちばん広く良かった", a["title"])
+        self.assertIn("最も多かったのは25日（水）", a["title"])
+        self.assertIn("週の最高は88点（鳥取）", a["title"])
+        self.assertEqual(a["category"], "波の振り返り")
         self.assertIn("::figure[daily]", a["body_md"])
         self.assertEqual([i["value"] for i in a["figures"]["daily"]["items"]], [1, 0, 2, 0, 0, 1, 0])
         self.assertTrue(a["figures"]["daily"]["items"][2]["highlight"])
@@ -144,6 +147,33 @@ class AggregateAndArticleTest(unittest.TestCase):
         self.assertEqual(nw.check_numbers(self.article, self.recap), [])
         bad = dict(self.article, body_md=self.article["body_md"] + "\n波は3.7mでした。\n")
         self.assertEqual(nw.check_numbers(bad, self.recap), ["3.7"])
+        # 集計のどこかにある数字（小沢見の火曜以降の 40 点）でも、記事を作るときに入れていない数字は通さない
+        self.assertIn(40, [v["best_score"] for r in self.recap["points"] for v in r["daily"].values()])
+        sneaky = dict(self.article, body_md=self.article["body_md"] + "\n小沢見は40点でした。\n")
+        self.assertEqual(nw.check_numbers(sneaky, self.recap), ["40"])
+        # 入れた数字が集計に無ければ（テンプレートの書き損じ）それも見つける
+        broken = dict(self.article, number_trace=self.article["number_trace"] + ["77.7"])
+        self.assertEqual(nw.check_numbers(broken, self.recap), ["77.7"])
+
+    def test_ties_on_other_days_are_all_counted(self):
+        docs = week_docs()
+        docs[START + timedelta(days=6)]["points"]["kisakihama"]["summary"] = summary(88, hours=4, time="15:00")
+        recap = nw.aggregate(nw.load_week(getter(docs), START))
+        best, occ = nw.week_max_occasions(recap["points"])
+        self.assertEqual(best, 88)
+        self.assertEqual([(o["date"], o["time"]) for o in occ], [("2026-11-23", "08:00"), ("2026-11-29", "15:00")])
+        art = nw.build_article(recap)
+        self.assertIn("週の最高は88点（鳥取・宮崎）", art["title"])
+        self.assertIn("88点は2回あり", art["summary"])
+        self.assertIn("週でいちばん高い88点は、2回ありました。", art["body_md"])
+        self.assertIn("29日（日）15時の宮崎・[木崎浜](/spots/kizakihama)", art["body_md"])
+        self.assertEqual(nw.check_numbers(art, recap), [])
+
+    def test_area_lists_sorted_by_points_and_truncated(self):
+        n = lambda v: str(v)
+        items = [("静岡", 15), ("茨城", 7), ("神奈川", 21), ("愛知", 9), ("三重", 4), ("徳島", 5)]
+        self.assertEqual(nw._names_list(items, 5, n), "神奈川（21地点）・静岡（15地点）・愛知（9地点）・茨城（7地点）・徳島（5地点）など")
+        self.assertEqual(nw._names_list(items[:2], 5, n), "静岡（15地点）・茨城（7地点）")
 
     def test_numbers_real_week_shape(self):
         # 欠けた日があっても本文は作れ、欠けたことを書く
