@@ -45,9 +45,8 @@ DEADLINE = (9, 0)        # 土曜のこの時刻を過ぎたら出さない（re
 EARLY_HOURS = 12         # 開始のこれより前に起動したら何もしない（木曜以外の手動実行で3ジョブ待ち続けない）
 GOOD = 55                # エリアのおすすめ地点 = 日中平均スコア 55 以上（リールと同じ）
 DAYJ = {"sat": "土曜", "sun": "日曜"}
-CLOSERS = ("週末の参考に保存しておくと便利です。",
-           "毎週木曜に週末の予想を出しています。フォローしておくと見逃しません。",
-           "行く前の見直し用に保存しておいてください。")
+CLOSERS = ("週末どこ入るか決めた？", "入る人いたら様子教えてください。")
+CLOSER_EVERY = 4         # 4本に1本だけ軽い一言（9本中2本）
 
 
 def log(*a) -> None:
@@ -72,6 +71,8 @@ def best(P: dict) -> tuple[str, dict, dict]:
 
 
 def compose(data: dict, P: dict, index: int = 0) -> str:
+    """人が書いている体で、宣伝っぽい締めは入れない。軽い一言は CLOSER_EVERY 本に1本だけ。
+    「エリア全体が穏やか」の言い回し（台本で使う）は実際とずれることがあるので Threads では出さない。"""
     key, s, o = best(P)
     other = "sun" if key == "sat" else "sat"
     size = size_words(s["h"], s.get("per"))
@@ -80,17 +81,16 @@ def compose(data: dict, P: dict, index: int = 0) -> str:
     lines = [
         head(data, P),
         "",
-        f"いちばん良さそうなのは{DAYJ[key]}の{jtime(s['t'])}ごろ。",
-        f"サイズは{size}（約{surf_m(s['h'], s.get('per')):.1f}m）、スコア{s['score']}。",
+        f"いちばん良さそうなのは{DAYJ[key]}の{jtime(s['t'])}ごろ、スコア{s['score']}/100。",
+        f"サイズは{size}（約{surf_m(s['h'], s.get('per')):.1f}m）。",
         (f"{DAYJ[other]}も同じくらいのサイズ（スコア{o['score']}）。" if both
          else f"{DAYJ[other]}は{size_words(o['h'], o.get('per'))}（スコア{o['score']}）。"),
         f"うねりは{s['swell']}から周期{round(s['per'])}秒、風は{s['wms']:.0f}m/sの{s['wind']}。",
-        "",
-        (f"{P['group']}エリアだと{len(P['members'])}地点中{good}地点がおすすめ（{DAYJ[key]}）。" if good
-         else f"{P['group']}エリアは全体的に穏やかなコンディション。"),
-        "",
-        f"スコアは100点満点の予報値です。{CLOSERS[index % len(CLOSERS)]}",
     ]
+    if good:
+        lines += ["", f"{P['group']}エリアだと{len(P['members'])}地点中{good}地点がおすすめ（{DAYJ[key]}）。"]
+    if index % CLOSER_EVERY == CLOSER_EVERY - 1:
+        lines += ["", CLOSERS[(index // CLOSER_EVERY) % len(CLOSERS)]]
     return T.threads_text("\n".join(lines))
 
 

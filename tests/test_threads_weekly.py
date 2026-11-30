@@ -85,14 +85,14 @@ class ComposeTests(unittest.TestCase):
         text = W.compose(d, d["points"][0], 0)
         lines = text.split("\n")
         self.assertEqual(lines[0], "P0（G0）今週末の波予想 12/5-6")
-        self.assertIn("いちばん良さそうなのは土曜の午前8時ごろ。", text)
-        self.assertIn("サイズは肩から頭くらい（約1.3m）、スコア70。", text)  # size_words / surf_m（リールと同じ）
+        self.assertEqual(lines[2], "いちばん良さそうなのは土曜の午前8時ごろ、スコア70/100。")
+        self.assertIn("サイズは肩から頭くらい（約1.3m）。", text)  # size_words / surf_m（リールと同じ）
         self.assertIn("日曜はももから腰くらい（スコア50）。", text)
         self.assertIn("うねりは東から周期9秒、風は3m/sのオフショア。", text)
         self.assertIn("G0エリアだと2地点中1地点がおすすめ（土曜）。", text)  # 日中平均55以上（リールと同じ）
         self.assertNotIn("http", text)
         self.assertNotIn("#", text)
-        for w in ("みんな", "皆さん"):
+        for w in ("みんな", "皆さん", "保存", "フォロー", "100点満点"):
             self.assertNotIn(w, text)
         self.assertLessEqual(W.T.tlen(text), 500)
 
@@ -100,9 +100,10 @@ class ComposeTests(unittest.TestCase):
         d = data(1)
         P = pt("X", "宮崎", [sl("12:00", 40, 0.6)], [sl("15:00", 45, 0.7)], members=[{"name": "a", "sat": 20, "sun": 30}])
         text = W.compose(d, P)
-        self.assertIn("いちばん良さそうなのは日曜の午後3時ごろ。", text)
+        self.assertIn("いちばん良さそうなのは日曜の午後3時ごろ、スコア45/100。", text)
         self.assertIn("土曜も同じくらいのサイズ（スコア40）。", text)
-        self.assertIn("宮崎エリアは全体的に穏やかなコンディション。", text)
+        self.assertNotIn("穏やか", text)
+        self.assertNotIn("エリア", text)  # おすすめ地点が無いときはエリアの行を出さない
 
     def test_period_across_months(self):
         self.assertEqual(W.period({"saturday": "2027-01-30", "sunday": "2027-01-31"}), "1/30-31")
@@ -114,7 +115,14 @@ class ComposeTests(unittest.TestCase):
             key, s, _ = W.best(P)
             cap = publish_reels.caption(d, P)
             self.assertIn(f"SCORE {s['score']}", cap)
-            self.assertIn(f"スコア{s['score']}", W.compose(d, P))
+            self.assertIn(f"スコア{s['score']}/100", W.compose(d, P))
+
+    def test_light_closer_only_sometimes(self):
+        d = data()
+        ends = [t.rsplit("\n", 1)[-1] for _, t in W.texts(d)]
+        closers = [e for e in ends if e in W.CLOSERS]
+        self.assertEqual(len(closers), 2)  # 9本中2本だけ
+        self.assertEqual(len(set(closers)), 2)
 
     def test_heads_unique(self):
         d = data()
