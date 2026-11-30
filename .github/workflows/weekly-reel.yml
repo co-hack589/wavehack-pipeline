@@ -15,7 +15,7 @@ name: weekly-reel
 # 任意の Variables:
 #   WEEKLY_REEL_ENABLED — 'true' のときだけ schedule 実行で投稿（停止スイッチ）
 #   FB_REELS_ENABLED    — 'true' のときだけ Facebook ページにも投稿（weekly-reel / edu-series 共通）
-#   THREADS_ENABLED     — 'true' のときだけ Threads にも投稿（weekly-reel / edu-series 共通）
+#   THREADS_WEEKLY_ENABLED — 'true' のときだけ週次リールを Threads にも投稿（2026-12-01 から既定オフ: 9本連投が Threads では逆効果のため。edu-series は THREADS_ENABLED）
 #
 # ジョブ構成: build（動画生成）→ hold（19:00 まで待つ前半）→ publish（残りを待って 19:00 から投稿）。
 #   GitHub の定期実行は数時間遅れることがあるため（10/8 は7時間、10/15 は5時間）、朝から何度も起動して
@@ -222,7 +222,7 @@ jobs:
           FB_REELS_ENABLED: ${{ vars.FB_REELS_ENABLED }}
           # 同じく Threads（@wavehack_jp）にも出す（失敗は警告だけ。THREADS_ENABLED='true' のときだけ。動画は R2 経由の公開 URL）
           THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
-          THREADS_ENABLED: ${{ vars.THREADS_ENABLED }}
+          THREADS_ENABLED: ${{ vars.THREADS_WEEKLY_ENABLED }}
           # FB / Threads が再試行後も失敗したら #wave-hack-instagram に知らせる
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
         run: |
