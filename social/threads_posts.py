@@ -144,8 +144,12 @@ class Threads:
 
     def recent_heads(self, limit: int = 50) -> set[str]:
         """自分の最近の投稿の本文1行目。"""
+        return {first_line(m.get("text") or "") for m in self.recent_posts(limit)} - {""}
+
+    def recent_posts(self, limit: int = 50) -> list[dict]:
+        """自分の最近の投稿 [{id, text, timestamp}]（新しい順）。"""
         d = self._req("GET", "me/threads", {"fields": "id,text,timestamp", "limit": str(limit)})
-        return {first_line(m.get("text") or "") for m in d.get("data", [])} - {""}
+        return list(d.get("data", []))
 
     def publish_video(self, video_url: str, text: str, wait_sec: int = POLL_MAX_SEC) -> str:
         cid = self._req("POST", "me/threads", {"media_type": "VIDEO", "video_url": video_url, "text": text})["id"]
