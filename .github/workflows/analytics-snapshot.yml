@@ -1,0 +1,83 @@
+name: analytics-snapshot
+
+# ---------------------------------------------------------------------------
+# 運営ダッシュボード（wavehack.surf/admin）の GA4・Search Console の数字を 3 時間ごとに集めて、
+# wavehack-api の POST /admin/snapshot に送る。運営者の Mac（wavehack-admin-collector, ADC）からの移行。
+#   送るキー: ga4 / gsc（Mac と同じ形）・articles（/news・/guide の記事ごと）・search（サイト全体の検索流入）
+#   中身は src/wavehack_pipeline/analytics_snapshot.py と scripts/analytics_snapshot.py。
+#
+# Google の認証は鍵ファイルなし（Workload Identity 連携）。読み取り専用のサービスアカウント
+#   wavehack-analytics-reader@gsc-mcp-493314（GA4 プロパティ 544235918 の閲覧者・GSC https://wavehack.surf/ の制限付きユーザー）。
+#   このリポジトリの refs/heads/main からだけ使える（provider の条件）。
+#
+# Secrets: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（ほかのワークフローと共通）/ SLACK_BOT_TOKEN（失敗通知）
+# Variables: ANALYTICS_ACTIONS_ENABLED — 'true' のときだけ schedule で動く（停止スイッチ。未設定＝止まっている）
+# 公開リポジトリなので、数字はログに出さない（送ったキーと件数だけ）。
+# 1 回 1 分弱 × 8 回/日 ≒ 月 240 分以下（公開リポジトリは Actions の分数が無料）。
+# ---------------------------------------------------------------------------
+
+on:
+  schedule:
+    # 3 時間ごと（UTC 0:23 起点。混む毎時 0 分を避ける）
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'API に送らず、集計できるかだけ確かめる（数字はログに出さない）'
+        type: boolean
+        default: false
+
+concurrency:
+  group: analytics-snapshot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name == 'workflow_dispatch' || vars.ANALYTICS_ACTIONS_ENABLED == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google (read-only analytics)
+        id: gcp
+        # v2.1.13（タグではなくコミットで固定）
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed
+        with:
+          workload_identity_provider: projects/21034153931/locations/global/workloadIdentityPools/github/providers/wavehack-pipeline
+          service_account: wavehack-analytics-reader@gsc-mcp-493314.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/analytics.readonly,https://www.googleapis.com/auth/webmasters.readonly
+          access_token_lifetime: 600s
+          create_credentials_file: false
+
+      - name: Collect and send
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.gcp.outputs.access_token }}
+          WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
+          WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 scripts/analytics_snapshot.py
+          else
+            python3 scripts/analytics_snapshot.py --post
+          fi
+
+  notify-failure:
+    needs: [collect]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "運営ダッシュボードの GA4・Search Console の集計 (analytics-snapshot) が失敗しました"
