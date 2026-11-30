@@ -1,18 +1,18 @@
-# 月・水・金 20:00 JST ごろ、Threads（@wavehack_jp）にサーファーの「あるある」をテキストで1本出す（social/aruaru.py）。
+# 毎日 7:30 JST ごろ、Threads（@wavehack_jp）にサーファーの「あるある」をテキストで1本出す（social/aruaru.py）。
 #
 # 本文は人が書いて social/manual/aruaru-*.json に置き、social-ideas.yml の from_file で wavehack-api に送る（kind=aruaru）。
 # Slack #wave-hack-instagram の承認カードで［許可］したものだけを、許可の古い順に出す。出したら API に投稿済みを記録する。
-# 起動: GitHub の schedule は遅れることがあるので 19:17 / 20:17 / 21:17 JST の3回。20:00 より前なら 20:00 まで待つ。
-#   今日すでに出していれば何もしない。22:30 を過ぎたら出さない。許可済みが無ければ何もしない。
+# 起動: GitHub の schedule は遅れることがあるので 6:47 / 7:47 / 8:47 JST の3回。7:30 より前なら 7:30 まで待つ。
+#   今日（JST）すでに出していれば何もしない。10:00 を過ぎたら出さない。許可済みが無ければ何もしない。
 #   投稿後に許可済みが残り1本以下になったら Slack に「在庫が少ない」と知らせる。
 # 停止スイッチ: Variable THREADS_ARUARU_ENABLED == 'true' のときだけ投稿（既定オフ）。
 # 手動: dry_run（既定 true）は次に出す本文と在庫をログと Summary に出すだけ（API の状態は変えない）。
 name: threads-aruaru
 on:
   schedule:
-    - cron: '17 10 * * 1,3,5'  # 19:17 JST（月・水・金。UTC でも同じ曜日）
-    - cron: '17 11 * * 1,3,5'  # 20:17 JST（予備）
-    - cron: '17 12 * * 1,3,5'  # 21:17 JST（予備・最後）
+    - cron: '47 21 * * *'  # 6:47 JST（毎日。UTC では前日の 21:47）
+    - cron: '47 22 * * *'  # 7:47 JST（予備）
+    - cron: '47 23 * * *'  # 8:47 JST（予備・最後）
   workflow_dispatch:
     inputs:
       dry_run:

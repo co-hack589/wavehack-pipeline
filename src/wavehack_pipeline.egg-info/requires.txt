@@ -19,3 +19,7 @@ numpy>=1.26
 
 [scraping]
 playwright>=1.40
+
+[social]
+pillow>=11.0
+astral>=3.2

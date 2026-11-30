@@ -11,6 +11,9 @@ Requires-Dist: xarray>=2024.0; extra == "gfs"
 Requires-Dist: cfgrib>=0.9.10; extra == "gfs"
 Requires-Dist: requests>=2.31; extra == "gfs"
 Requires-Dist: astral>=3.2; extra == "gfs"
+Provides-Extra: social
+Requires-Dist: pillow>=11.0; extra == "social"
+Requires-Dist: astral>=3.2; extra == "social"
 Provides-Extra: scraping
 Requires-Dist: playwright>=1.40; extra == "scraping"
 Provides-Extra: ml

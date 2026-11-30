@@ -1,11 +1,11 @@
-"""Threads（@wavehack_jp）にサーファーの「あるある」をテキストで出す（threads-aruaru.yml、月・水・金 20:00 JST）。
+"""Threads（@wavehack_jp）にサーファーの「あるある」をテキストで出す（threads-aruaru.yml、毎日 7:30 JST）。
 
 本文は人が書き（social/manual/aruaru-*.json）、ideas_agent.py --from-file で検査して wavehack-api に送る
 （kind=aruaru）。Slack #wave-hack-instagram の承認カードで［許可］したものだけを、許可の古い順に1本ずつ出す。
 本文は API の script.scenes[0].say（Slack の［編集］で直した文もここに入る）。
 
 投稿の条件（本番）:
-  - 月・水・金。--deadline（既定 22:30 JST）を過ぎたら出さない。--not-before（既定 20:00 JST）より前ならそこまで待つ
+  - 毎日。--deadline（既定 10:00 JST）を過ぎたら出さない。--not-before（既定 7:30 JST）より前ならそこまで待つ
   - 今日（JST）すでに aruaru を出していれば何もしない（API の posted_at）。許可済みが無ければ何もしない
   - 投稿の直前に本文をもう一度検査する（Slack の編集でリンク等が入った場合）。不合格なら /failed にして飛ばす
   - THREADS_ARUARU_ENABLED=='true' と THREADS_ACCESS_TOKEN があるときだけ投稿。失敗したら 60 秒後に1回だけ再試行し、
@@ -14,7 +14,7 @@
   - 投稿後に許可済みの残りが1本以下になったら Slack に「在庫が少ない」と知らせる（残り2本以上→1本になったとき1回。
     残り0本になったときは、補充した1本を出して0本になった場合だけ知らせる）
 
-  python social/aruaru.py [--dry-run] [--not-before 20:00] [--deadline 22:30]
+  python social/aruaru.py [--dry-run] [--not-before 07:30] [--deadline 10:00]
 環境変数: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET / THREADS_ACCESS_TOKEN / THREADS_ARUARU_ENABLED / SLACK_BOT_TOKEN
 """
 from __future__ import annotations
@@ -37,7 +37,6 @@ JST = timezone(timedelta(hours=9))
 KIND = "aruaru"
 SERIES = "あるある"
 TOPIC_TAG = "サーフィン"
-POST_DAYS = (0, 2, 4)  # 月・水・金
 MIN_CHARS = 30
 MAX_CHARS = 200
 LOW_STOCK = 1
@@ -192,7 +191,7 @@ def permalink(tid: str) -> str:
         return ""
 
 
-def run(api: SocialApi, now: datetime, dry: bool, not_before: str = "20:00", deadline: str = "22:30",
+def run(api: SocialApi, now: datetime, dry: bool, not_before: str = "07:30", deadline: str = "10:00",
         sleep=time.sleep, retry_after: int = T.RETRY_AFTER_SEC) -> int:
     today = now.date()
     ideas = api.list_ideas(500, kind=KIND)
@@ -215,9 +214,6 @@ def run(api: SocialApi, now: datetime, dry: bool, not_before: str = "20:00", dea
             log(f"（今日は投稿済み: id={done['id']}）")
         return 0
 
-    if today.weekday() not in POST_DAYS:
-        log("月・水・金以外なので出さない")
-        return 0
     if now >= at(today, deadline):
         log(f"{deadline} JST を過ぎたので出さない")
         return 0
@@ -272,10 +268,10 @@ def run(api: SocialApi, now: datetime, dry: bool, not_before: str = "20:00", dea
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Threads にサーファーのあるあるを出す（月・水・金 20:00 JST）")
+    ap = argparse.ArgumentParser(description="Threads にサーファーのあるあるを出す（毎日 7:30 JST）")
     ap.add_argument("--dry-run", action="store_true", help="投稿せず、次に出す本文と在庫を表示する")
-    ap.add_argument("--not-before", default="20:00", help="この時刻（JST）より前なら待ってから出す")
-    ap.add_argument("--deadline", default="22:30", help="この時刻（JST）を過ぎたら出さない")
+    ap.add_argument("--not-before", default="07:30", help="この時刻（JST）より前なら待ってから出す")
+    ap.add_argument("--deadline", default="10:00", help="この時刻（JST）を過ぎたら出さない")
     a = ap.parse_args()
     return run(SocialApi(), datetime.now(JST), a.dry_run, a.not_before, a.deadline)
 

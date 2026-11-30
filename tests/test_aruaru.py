@@ -20,8 +20,8 @@ import edu_rules as R  # noqa: E402
 import ideas_agent as IA  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
-MON_1917 = datetime(2026, 12, 7, 19, 17, tzinfo=JST)  # 月曜
-MON_2005 = datetime(2026, 12, 7, 20, 5, tzinfo=JST)
+MON_1917 = datetime(2026, 12, 7, 6, 47, tzinfo=JST)  # 早い起動（7:30 まで待つ）
+MON_2005 = datetime(2026, 12, 7, 7, 35, tzinfo=JST)
 ENV = {"THREADS_ACCESS_TOKEN": "tok", "THREADS_ARUARU_ENABLED": "true"}
 TEXT = "「ラスト1本」って言ってから、もう30分たってる。\n\nいい波来たら乗りたいし、\n微妙な波で終わるのも嫌だし、\nで、結局まだ海にいる。"
 
@@ -52,7 +52,7 @@ class FakeApi:
     def posted(self, i, media_id, permalink):
         self.posted_calls.append((i, media_id, permalink))
         x = next(x for x in self.ideas if x["id"] == i)
-        x["status"], x["posted_at"] = "posted", "2026-12-07T11:00:00Z"
+        x["status"], x["posted_at"] = "posted", "2026-12-06T22:30:00Z"
 
     def failed(self, i, reason):
         self.failed_calls.append((i, reason))
@@ -137,7 +137,7 @@ class FromFile(unittest.TestCase):
 
 
 class Run(unittest.TestCase):
-    def test_waits_until_20_and_posts_oldest_approved(self):
+    def test_waits_until_0730_and_posts_oldest_approved(self):
         api = FakeApi([idea(1, decided="2026-12-03T02:00:00Z"), idea(2, decided="2026-12-03T01:00:00Z"), idea(3), idea(4)])
         rc, notes, sleeps, _ = run(api, now=MON_1917)
         self.assertEqual(rc, 0)
@@ -154,15 +154,17 @@ class Run(unittest.TestCase):
 
     def test_skips_other_days_deadline_and_posted_today(self):
         api = FakeApi([idea(1)])
-        run(api, now=datetime(2026, 12, 8, 20, 5, tzinfo=JST))  # 火曜
-        run(api, now=datetime(2026, 12, 7, 22, 31, tzinfo=JST))
+        run(api, now=datetime(2026, 12, 7, 10, 1, tzinfo=JST))  # 締切（10:00）後
         self.assertEqual(api.posted_calls, [])
-        api = FakeApi([idea(1), idea(9, status="posted", posted="2026-12-07T10:59:00Z")])  # 今日 19:59 JST に出した
+        run(api, now=datetime(2026, 12, 8, 7, 35, tzinfo=JST))  # 火曜も出す
+        self.assertEqual(len(api.posted_calls), 1)
+        api = FakeApi([idea(1)])
+        api = FakeApi([idea(1), idea(9, status="posted", posted="2026-12-06T22:29:00Z")])  # 今日 7:29 JST（前日22:29 UTC）に出した
         run(api)
         self.assertEqual(FakeThreads.published, [])
 
     def test_posted_yesterday_does_not_block(self):
-        api = FakeApi([idea(1), idea(9, status="posted", posted="2026-12-06T11:00:00Z")])
+        api = FakeApi([idea(1), idea(9, status="posted", posted="2026-12-05T22:30:00Z")])
         run(api)
         self.assertEqual(len(api.posted_calls), 1)
 
@@ -177,11 +179,11 @@ class Run(unittest.TestCase):
         self.assertEqual(len(notes), 1)
         self.assertIn("残り1本", notes[0])
         # 次の回（残り1本を出して0本）は知らせない
-        _, notes, _, _ = run(api, now=datetime(2026, 12, 9, 20, 5, tzinfo=JST))
+        _, notes, _, _ = run(api, now=datetime(2026, 12, 9, 7, 35, tzinfo=JST))
         self.assertEqual(notes, [])
         # 0本のあとに1本だけ許可して出した → 0本を知らせる
         api.ideas.append(idea(3, decided="2026-12-10T00:00:00Z"))
-        _, notes, _, _ = run(api, now=datetime(2026, 12, 11, 20, 5, tzinfo=JST))
+        _, notes, _, _ = run(api, now=datetime(2026, 12, 11, 7, 35, tzinfo=JST))
         self.assertEqual(len(notes), 1)
         self.assertIn("なくなりました", notes[0])
 
