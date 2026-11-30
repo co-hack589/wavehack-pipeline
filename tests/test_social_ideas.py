@@ -313,6 +313,8 @@ class FromFileTests(unittest.TestCase):
                     self.assertNotIn(A.norm_title(i["title"]), season1)
                     self.assertEqual(R.lint_script(i["script"]), [])
                     self.assertLessEqual(R.say_chars(i["script"]), R.MAX_SAY_CHARS)
+                    if i["kind"] == "aruaru":  # Threads のあるある（本文だけ。tests/test_aruaru.py）
+                        continue
                     self.assertEqual(i["script"]["scenes"][-1], {"kind": "next", "say": R.END_SAY})
                     for s in i["sources"]:  # 出典は確認済みの一覧からだけ
                         self.assertIn(s["url"], A.KNOWN_SOURCES)

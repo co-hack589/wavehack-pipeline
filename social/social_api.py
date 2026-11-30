@@ -3,10 +3,11 @@
 環境変数: WAVEHACK_API_URL（例: https://wavehack-api.onrender.com）/ WAVEHACK_CRON_SECRET（Bearer）
   POST /social/ideas/batch          {batch, ideas}         → 200 {ids} / 409 {error: "batch_exists"}
   GET  /social/ideas?limit=200                              → {ideas: [{id, batch, seq, kind, title, status, episode_no}]}
+  GET  /social/ideas?limit=200&kind=aruaru                  → 同じ + decided_at・posted_at（その kind だけ）
   GET  /social/ideas/next?kind=edu                          → {idea} / {idea: null}（許可済みで最も古い1件。episode_no 採番済み）
   GET  /social/ideas/:id                                    → {idea}
   POST /social/ideas/:id/preview    {preview_url, scheduled_at} → 200 / 409（許可済み以外）
-  POST /social/ideas/:id/posted     {media_id, permalink}
+  POST /social/ideas/:id/posted     {media_id, permalink}     （テキスト投稿の kind=aruaru は approved から直接）
   POST /social/ideas/:id/failed     {reason}
 状態: proposed / approved / rejected / preview / held / posted / failed
 """
@@ -63,8 +64,10 @@ class SocialApi:
             return False, []
         return True, d.get("ids", [])
 
-    def list_ideas(self, limit: int = 200) -> list[dict]:
-        return self._req("GET", f"/social/ideas?limit={limit}")[1].get("ideas", [])
+    def list_ideas(self, limit: int = 200, kind: str | None = None) -> list[dict]:
+        """kind を渡すとその kind だけ（decided_at・posted_at 付き）。"""
+        q = f"&kind={urllib.parse.quote(kind)}" if kind else ""
+        return self._req("GET", f"/social/ideas?limit={limit}{q}")[1].get("ideas", [])
 
     # ---- 制作・投稿
     def next_idea(self, kind: str = "edu") -> dict | None:

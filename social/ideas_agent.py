@@ -12,7 +12,8 @@
   4. POST /social/ideas/batch（409 batch_exists は正常終了）。Slack への投稿と承認は API 側
   合格が0本なら終了コード 1。--dry-run は API に送らず結果を標準出力（または --out）に出す
   --from-file <path>: 1〜3 をせず（LLM を使わない）、ファイル（batch に送るのと同じ {batch, ideas}）の台本を同じ機械検査にかけて送る。
-  1本でも不合格なら何も送らない（終了コード 1）
+  1本でも不合格なら何も送らない（終了コード 1）。kind="aruaru"（Threads のあるある、本文は text）は aruaru.check_text の検査
+  （30〜200字・公式／宣伝っぽい語・リンク・ハッシュタグの禁止）。言い回しの注意は edu と同じく review_notes に載せる
 
 ネタ・台本は公開リポジトリに残さない（保存先は API）。実行ログには題と検査結果だけ出す。
 環境変数: ANTHROPIC_API_KEY（文章生成は Claude。無いときだけ GEMINI_API_KEY で Gemini）/ WAVEHACK_API_URL / WAVEHACK_CRON_SECRET / SOCIAL_IDEAS_COUNT（本数の既定）
@@ -30,6 +31,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aruaru  # noqa: E402
 import edu_rules as R  # noqa: E402
 import llm  # noqa: E402
 from social_api import SocialApi  # noqa: E402
@@ -432,11 +434,23 @@ def check_file_ideas(ideas: list, kinds: dict, url_check: bool = True) -> tuple[
     if not ideas:
         return [], ["[ファイル] ideas が空"]
     for n, i in enumerate(ideas, 1):
+        if isinstance(i, dict) and i.get("kind") == aruaru.KIND:
+            # Threads のあるある（テキスト投稿）: 本文の字数・禁止語・リンク・タグを検査（出典なし）
+            idea, e = aruaru.to_api_idea(i)
+            title = idea["title"]
+            print(f"■ {title} → 本文 {len(aruaru.idea_text(i))}字、機械検査 {'合格' if not e else f'不合格 {len(e)}件'}", flush=True)
+            for x in e:
+                print("    - " + x, flush=True)
+            if "言い回しの注意" in idea["review_notes"]:
+                print("    言い回しの注意あり", flush=True)
+            errs += [f"{n}本目（{title}）: {x}" for x in e]
+            out.append(idea)
+            continue
         if not isinstance(i, dict) or not isinstance(i.get("script"), dict):
             errs.append(f"{n}本目: script がありません")
             continue
         if i.get("kind", KIND) != KIND:
-            errs.append(f"{n}本目: kind は {KIND} にする")
+            errs.append(f"{n}本目: kind は {KIND} か {aruaru.KIND} にする")
         script = R.normalize(i["script"], str(i["script"].get("series") or "").strip() or None)
         sources = i.get("sources") or []
         e = R.validate(script, kinds) + R.validate_sources(sources, script["series"])
