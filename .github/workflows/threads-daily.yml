@@ -1,0 +1,85 @@
+# 毎朝 6:00 JST ごろ、Threads（@wavehack_jp）に「今日いい波のポイント」をテキストで出す（social/threads_daily.py）。
+#
+# データ: R2 wavehack-data/dashboard.json。daily-update の夜の回（実際の完了は JST 01:00〜04:00 ごろ）が
+#   前日 15時/21時 JST 発表回の予報を入れる。それより古い（夜の回が止まった）ときは出さない。
+# 起動: GitHub の schedule は遅れることがあるので 5:17 / 6:17 / 7:17 JST の3回。
+#   6:00 より前に動いたら 6:00 まで待ってから出す。今日の分が出ていれば何もしない。10:00 を過ぎたら出さない。
+#   データが古ければ 5:17・6:17 は次を待ち、7:17 の回だけ Slack に知らせる。
+# 停止スイッチ: Variable THREADS_DAILY_ENABLED == 'true' のときだけ投稿（既定オフ）。
+# 手動: dry_run（既定 true）は本文を作ってログ・Summary・artifact に出すだけ（sample_days 日分）。
+name: threads-daily
+on:
+  schedule:
+    - cron: '17 20 * * *'  # 05:17 JST
+    - cron: '17 21 * * *'  # 06:17 JST（予備）
+    - cron: '17 22 * * *'  # 07:17 JST（予備・最後）
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '投稿せず本文だけ作る'
+        type: boolean
+        default: true
+      date:
+        description: '対象日 YYYY-MM-DD（dry_run 用。空なら今日 JST）'
+        type: string
+        default: ''
+      sample_days:
+        description: 'dry_run で何日分作るか'
+        type: string
+        default: '3'
+
+concurrency:
+  group: threads-daily
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+      THREADS_DAILY_ENABLED: ${{ vars.THREADS_DAILY_ENABLED }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch production dashboard.json from R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          mkdir -p work
+          npx -y wrangler@4 r2 object get wavehack-data/dashboard.json --remote --file work/dashboard.json
+          python3 -c "import json;d=json.load(open('work/dashboard.json'));print('generated_at', d.get('generated_at'), 'run', d.get('run_base_utc'), 'points', len(d.get('points', [])))"
+
+      - name: Post (or dry run)
+        env:
+          DRY: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
+          LAST: ${{ github.event.schedule == '17 22 * * *' && '--last-try' || '' }}
+          DATE: ${{ inputs.date }}
+          SAMPLE_DAYS: ${{ inputs.sample_days }}
+        run: |
+          python3 social/threads_daily.py --dashboard work/dashboard.json $DRY $LAST \
+            ${DATE:+--date "$DATE"} --sample-days "${SAMPLE_DAYS:-1}" --out work/threads_daily.txt
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        with:
+          name: threads-daily-dry-run
+          path: work/threads_daily.txt
+          if-no-files-found: ignore
+
+  notify-failure:
+    needs: [post]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "Threads 毎朝の投稿 (threads-daily) が失敗しました"

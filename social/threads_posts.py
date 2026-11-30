@@ -149,6 +149,17 @@ class Threads:
 
     def publish_video(self, video_url: str, text: str, wait_sec: int = POLL_MAX_SEC) -> str:
         cid = self._req("POST", "me/threads", {"media_type": "VIDEO", "video_url": video_url, "text": text})["id"]
+        return self._wait_and_publish(cid, text, wait_sec)
+
+    def publish_text(self, text: str, topic_tag: str = "", wait_sec: int = POLL_MAX_SEC) -> str:
+        """テキストだけの投稿。topic_tag は Threads のトピック（1投稿1個、「.」「&」は使えない）。"""
+        params = {"media_type": "TEXT", "text": text}
+        if topic_tag:
+            params["topic_tag"] = topic_tag
+        cid = self._req("POST", "me/threads", params)["id"]
+        return self._wait_and_publish(cid, text, wait_sec)
+
+    def _wait_and_publish(self, cid: str, text: str, wait_sec: int) -> str:
         deadline = time.monotonic() + wait_sec
         while True:
             st = self._req("GET", cid, {"fields": "status,error_message"})
