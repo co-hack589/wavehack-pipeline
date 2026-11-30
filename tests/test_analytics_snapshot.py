@@ -63,7 +63,7 @@ GA4 = {
     "flow_signup": report((("/guide/b",), (2,))),
     "flow_cta": report((("/guide/b",), (4,)), (("/news/a",), (1,))),
     "flow_trial": report(),
-    "organic_daily": report((("20261130",), (3,)), (("20261110",), (5,)), (("20261020",), (7,))),
+    "organic_daily": report((("20261129",), (3,)), (("20261110",), (5,)), (("20261020",), (7,))),
 }
 
 
@@ -116,6 +116,22 @@ class RequestsTest(unittest.TestCase):
         self.assertIn("notExpression", json.dumps(reqs["organic_daily"]))
         self.assertIn(snap.ARTICLE_RE, json.dumps(reqs["flow_spots"]))
         self.assertIn("/spots/", json.dumps(reqs["flow_spots"]))
+        for name in ("views_7", "views_28", "titles_28", "total_7", "total_28", "flow_land"):
+            self.assertIn('"/admin"', json.dumps(reqs[name]), name)
+            self.assertIn("notExpression", json.dumps(reqs[name]), name)
+
+    def test_ga4_periods_end_yesterday_and_overview_is_separate(self):
+        content = snap.ga4_content_requests()
+        overview = snap.ga4_overview_requests()
+        self.assertEqual(set(overview), {"overview_daily", "overview_sources", "overview_devices"})
+        self.assertFalse(set(overview) & set(content))
+        for name, r in {**content, **snap.ga4_optional_requests()}.items():
+            self.assertEqual(r["dateRanges"][0]["endDate"], "yesterday", name)
+        self.assertEqual(content["views_7"]["dateRanges"][0]["startDate"], "7daysAgo")
+        self.assertEqual(content["views_28"]["dateRanges"][0]["startDate"], "28daysAgo")
+        self.assertEqual(content["organic_daily"]["dateRanges"][0]["startDate"], "56daysAgo")
+        for r in overview.values():  # ga4 キーは Mac と同じ（今日まで）
+            self.assertEqual(r["dateRanges"][0]["endDate"], "today")
 
     def test_gsc_dates_end_three_days_ago(self):
         reqs = snap.gsc_requests(TODAY)
@@ -137,7 +153,7 @@ class RequestsTest(unittest.TestCase):
 
 class BuildTest(unittest.TestCase):
     def setUp(self):
-        self.out, self.errors = snap.collect(ga4_run, gsc_run, TODAY)
+        self.out, self.errors, self.notes = snap.collect(ga4_run, gsc_run, TODAY)
 
     def test_keys(self):
         self.assertEqual(self.errors, [])
@@ -192,7 +208,7 @@ class BuildTest(unittest.TestCase):
             if "flow_appstore" in requests:
                 return {"flow_appstore": report((("/guide/b/",), (3,)))}
             return ga4_run(requests)
-        out, _ = snap.collect(run, gsc_run, TODAY)
+        out, _, _ = snap.collect(run, gsc_run, TODAY)
         b = next(x for x in out["articles"]["items"] if x["path"] == "/guide/b")
         self.assertEqual(b["flow"]["appStore"], 3)
         self.assertTrue(out["articles"]["measured"]["appStore"])
@@ -201,7 +217,7 @@ class BuildTest(unittest.TestCase):
         s = self.out["search"]
         o = s["organic"]
         self.assertEqual(len(o["daily"]), 28)
-        self.assertEqual(o["daily"][-1], {"date": "2026-11-30", "sessions": 3})
+        self.assertEqual(o["daily"][-1], {"date": "2026-11-29", "sessions": 3})
         self.assertEqual(o["sessions28"], 3 + 5)
         self.assertEqual(o["sessionsPrev28"], 7)
         g = s["gsc"]
@@ -210,27 +226,80 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(g["pages"][0]["path"], "/")
         self.assertEqual(g["pages"][1]["path"], "/guide/b")
 
-    def test_gsc_down_still_sends_ga4_and_articles(self):
+    def test_gsc_down_sends_ga4_but_not_articles_search(self):
         def bad(_):
-            raise snap.GoogleError(403, "searchconsole.googleapis.com")
-        out, errors = snap.collect(ga4_run, bad, TODAY)
-        self.assertEqual(set(out), {"ga4", "articles", "search"})
-        self.assertEqual(len(errors), 1)
-        self.assertTrue(errors[0].startswith("gsc:"))
-        b = next(x for x in out["articles"]["items"] if x["path"] == "/guide/b")
-        self.assertIsNone(b["d28"]["gscClicks"])
-        self.assertEqual(b["d28"]["views"], 60)
-        self.assertIsNone(out["search"]["gsc"])
+            raise snap.RequestFailed([("daily", "HTTP 403")])
+        out, errors, notes = snap.collect(ga4_run, bad, TODAY)
+        self.assertEqual(set(out), {"ga4"})  # 前回の articles・search を欠けた値で上書きしない
+        self.assertEqual(errors, ["gsc: daily HTTP 403"])
+        self.assertTrue(any(n.startswith("articles・search:") for n in notes))
+
+    def test_ga4_content_400_still_sends_ga4_and_gsc(self):
+        def run(requests):
+            if "views_7" in requests:
+                raise snap.RequestFailed([("views_7", "HTTP 400")])
+            return ga4_run(requests)
+        out, errors, _ = snap.collect(run, gsc_run, TODAY)
+        self.assertEqual(set(out), {"ga4", "gsc"})
+        self.assertEqual(errors, ["ga4（記事・検索）: views_7 HTTP 400"])
+
+    def test_ga4_overview_down_still_sends_articles(self):
+        def run(requests):
+            if "overview_daily" in requests:
+                raise snap.GoogleError(500, "analyticsdata.googleapis.com")
+            return ga4_run(requests)
+        out, errors, _ = snap.collect(run, gsc_run, TODAY)
+        self.assertEqual(set(out), {"gsc", "articles", "search"})
+        self.assertEqual(errors, ["ga4（ga4 キー）: HTTP 500"])
+
+    def test_appstore_notes_tell_missing_definition_from_failure(self):
+        for status, word in (("HTTP 400", "カスタム定義が無い"), ("HTTP 503", "問い合わせの失敗")):
+            def run(requests, status=status):
+                if "flow_appstore" in requests:
+                    raise snap.RequestFailed([("flow_appstore", status)])
+                return ga4_run(requests)
+            out, errors, notes = snap.collect(run, gsc_run, TODAY)
+            self.assertEqual(errors, [])
+            self.assertIn("articles", out)
+            self.assertEqual(len(notes), 1)
+            self.assertIn(word, notes[0])
+            self.assertIn(status, notes[0])
 
     def test_both_down_sends_nothing(self):
         def bad(_):
             raise snap.GoogleError(401, "x")
-        out, errors = snap.collect(bad, bad, TODAY)
+        out, errors, _ = snap.collect(bad, bad, TODAY)
         self.assertEqual(out, {})
-        self.assertEqual(len(errors), 2)
+        self.assertEqual(len(errors), 3)  # ga4 キー・記事検索・gsc
 
 
 class TransportTest(unittest.TestCase):
+    def test_ga4_batch_failure_names_the_request(self):
+        reqs = snap.ga4_content_requests()
+        bad_body = reqs["views_28"]
+        calls = []
+
+        def post(url, token, body):
+            calls.append(len(body["requests"]))
+            if bad_body in body["requests"]:
+                raise snap.GoogleError(400, "analyticsdata.googleapis.com")
+            return {"reports": [report() for _ in body["requests"]]}
+        with self.assertRaises(snap.RequestFailed) as cm:
+            snap.make_ga4_run("t", post=post)(reqs)
+        self.assertEqual(cm.exception.failures, [("views_28", "HTTP 400")])
+        self.assertEqual(str(cm.exception), "views_28 HTTP 400")
+        self.assertEqual(calls[0], 5)
+        self.assertIn(1, calls)  # 落ちた batch は 1 件ずつ出し直す
+
+    def test_gsc_failure_names_the_request(self):
+        def post(url, token, body):
+            if body.get("dimensions") == ["page"]:
+                raise snap.GoogleError(403, "searchconsole.googleapis.com")
+            return {"rows": []}
+        with self.assertRaises(snap.RequestFailed) as cm:
+            snap.make_gsc_run("t", post=post)(snap.gsc_requests(TODAY))
+        self.assertEqual(sorted(n for n, _ in cm.exception.failures), ["articles_28", "articles_7", "pages"])
+
     def test_ga4_batches_by_five(self):
         calls = []
 
@@ -270,6 +339,22 @@ class CliTest(unittest.TestCase):
         log = buf.getvalue()
         self.assertIn("記事 4 件", log)
         self.assertNotIn("60", log)  # 表示回数などの数字は出さない
+
+    def test_dry_run_failure_logs_only_names_and_status(self):
+        def run(requests):
+            if "overview_daily" in requests:
+                raise cli.snap.RequestFailed([("overview_daily", "HTTP 400")])  # CLI が読み込んだ方のクラス
+            return ga4_run(requests)
+        with mock.patch.dict(os.environ, {"GOOGLE_ACCESS_TOKEN": "tok"}), \
+                mock.patch.object(cli.snap, "make_ga4_run", lambda token: run), \
+                mock.patch.object(cli.snap, "make_gsc_run", lambda token, site: gsc_run):
+            buf, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(err):
+                rc = cli.main([])
+        self.assertEqual(rc, 1)
+        self.assertEqual(err.getvalue().strip(), "取得できませんでした: ga4（ga4 キー）: overview_daily HTTP 400")
+        self.assertIn("articles: 集計しました（記事 4 件）", buf.getvalue())
+        self.assertNotIn("ga4: 集計しました", buf.getvalue())
 
     def test_out_file_and_missing_token(self):
         with tempfile.TemporaryDirectory() as d, \

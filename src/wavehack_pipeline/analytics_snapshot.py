@@ -114,41 +114,57 @@ NOT_ADMIN_LANDING = _not(_sf("landingPage", "BEGINS_WITH", "/admin"))
 
 # ---- GA4 の問い合わせ --------------------------------------------------------
 
-def ga4_requests() -> dict[str, dict]:
-    """GA4 に出す問い合わせ。名前 → runReport の本文（property は付けない）"""
+def ga4_overview_requests() -> dict[str, dict]:
+    """ga4 キー用。Mac の collect.py と同じ問い合わせ（期間も同じく今日まで）。記事・検索とは別の batch で出す"""
     return {
-        # Mac の collect.py と同じ（ga4 キー）
         "overview_daily": _req(["date"], ["activeUsers", "newUsers", "sessions"], "59daysAgo", order_date=True),
         "overview_sources": _req(["sessionSource", "sessionDefaultChannelGroup"], ["sessions"], "27daysAgo"),
         "overview_devices": _req(["deviceCategory", "operatingSystem"], ["activeUsers"], "27daysAgo"),
-        # 記事ごとの表示回数・ユーザー数
-        "views_7": _req(["pagePath"], ["screenPageViews", "totalUsers"], "6daysAgo", flt=PAGE_ARTICLE),
-        "views_28": _req(["pagePath"], ["screenPageViews", "totalUsers"], "27daysAgo", flt=PAGE_ARTICLE),
-        "titles_28": _req(["pagePath", "pageTitle"], ["screenPageViews"], "27daysAgo", flt=PAGE_ARTICLE),
-        "total_7": _req([], ["screenPageViews", "totalUsers"], "6daysAgo", flt=PAGE_ARTICLE),
-        "total_28": _req([], ["screenPageViews", "totalUsers"], "27daysAgo", flt=PAGE_ARTICLE),
+    }
+
+
+# 記事・検索の期間は昨日で締める（今日の途中の数字を混ぜない）。GA4 プロパティの時間帯は Asia/Tokyo
+D7, D28, D56, END = "7daysAgo", "28daysAgo", "56daysAgo", "yesterday"
+
+
+def ga4_content_requests() -> dict[str, dict]:
+    """articles・search 用。名前 → runReport の本文（property は付けない）"""
+    page = _and(PAGE_ARTICLE, NOT_ADMIN_LANDING)
+    land = _and(LANDING_ARTICLE, NOT_ADMIN_LANDING)
+    return {
+        # 記事ごとの表示回数・ユーザー数（入口が /admin のセッションは除く）
+        "views_7": _req(["pagePath"], ["screenPageViews", "totalUsers"], D7, END, flt=page),
+        "views_28": _req(["pagePath"], ["screenPageViews", "totalUsers"], D28, END, flt=page),
+        "titles_28": _req(["pagePath", "pageTitle"], ["screenPageViews"], D28, END, flt=page),
+        "total_7": _req([], ["screenPageViews", "totalUsers"], D7, END, flt=page),
+        "total_28": _req([], ["screenPageViews", "totalUsers"], D28, END, flt=page),
         # 記事が入口の、検索（Organic Search）からのセッション
-        "organic_7": _req(["landingPage"], ["sessions"], "6daysAgo", flt=_and(LANDING_ARTICLE, ORGANIC)),
-        "organic_28": _req(["landingPage"], ["sessions"], "27daysAgo", flt=_and(LANDING_ARTICLE, ORGANIC)),
+        "organic_7": _req(["landingPage"], ["sessions"], D7, END, flt=_and(LANDING_ARTICLE, ORGANIC)),
+        "organic_28": _req(["landingPage"], ["sessions"], D28, END, flt=_and(LANDING_ARTICLE, ORGANIC)),
         # 記事が入口のセッションが、どこへ進んだか（28日）
-        "flow_land": _req(["landingPage"], ["sessions"], "27daysAgo", flt=LANDING_ARTICLE),
-        "flow_spots": _req(["landingPage"], ["sessions"], "27daysAgo",
+        "flow_land": _req(["landingPage"], ["sessions"], D28, END, flt=land),
+        "flow_spots": _req(["landingPage"], ["sessions"], D28, END,
                            flt=_and(LANDING_ARTICLE, _sf("pagePath", "BEGINS_WITH", "/spots/"))),
-        "flow_signup": _req(["landingPage"], ["sessions"], "27daysAgo",
+        "flow_signup": _req(["landingPage"], ["sessions"], D28, END,
                             flt=_and(LANDING_ARTICLE, _sf("pagePath", "FULL_REGEXP", r"/(signup|pricing)(/.*)?"))),
-        "flow_cta": _req(["landingPage"], ["sessions"], "27daysAgo",
+        "flow_cta": _req(["landingPage"], ["sessions"], D28, END,
                          flt=_and(LANDING_ARTICLE, {"filter": {"fieldName": "eventName", "inListFilter": {"values": CTA_EVENTS}}})),
-        "flow_trial": _req(["landingPage"], ["sessions"], "27daysAgo",
+        "flow_trial": _req(["landingPage"], ["sessions"], D28, END,
                            flt=_and(LANDING_ARTICLE, _sf("eventName", "EXACT", "trial_start"))),
         # サイト全体の検索流入（日別。前の28日と比べるため 56 日）。/admin が入口のセッションは除く
-        "organic_daily": _req(["date"], ["sessions"], "55daysAgo", flt=_and(ORGANIC, NOT_ADMIN_LANDING), order_date=True),
+        "organic_daily": _req(["date"], ["sessions"], D56, END, flt=_and(ORGANIC, NOT_ADMIN_LANDING), order_date=True),
     }
+
+
+def ga4_requests() -> dict[str, dict]:
+    """全部（テスト用）"""
+    return {**ga4_overview_requests(), **ga4_content_requests()}
 
 
 def ga4_optional_requests() -> dict[str, dict]:
     """GA4 のカスタム定義（イベントの position）が無いと 400 になる問い合わせ。失敗しても「計測なし」にする"""
     return {
-        "flow_appstore": _req(["landingPage"], ["sessions"], "27daysAgo", flt=_and(
+        "flow_appstore": _req(["landingPage"], ["sessions"], D28, END, flt=_and(
             LANDING_ARTICLE,
             {"filter": {"fieldName": "eventName", "inListFilter": {"values": CTA_EVENTS}}},
             _sf("customEvent:position", "EXACT", "app_cta_appstore"),
@@ -393,7 +409,7 @@ def build_search(ga4: dict | None, gsc: dict | None, today: date) -> dict:
     out: dict = {"collector": "actions", "organic": None, "gsc": None}
     if ga4:
         by = {_ymd(d): _int(n) for d, n in _rows(ga4.get("organic_daily"))}
-        days = [str(today - timedelta(days=i)) for i in range(55, -1, -1)]
+        days = [str(today - timedelta(days=i)) for i in range(56, 0, -1)]  # 昨日まで
         series = [{"date": d, "sessions": by.get(d, 0)} for d in days]
         out["organic"] = {
             "daily": series[-28:],
@@ -434,6 +450,18 @@ class GoogleError(RuntimeError):
         self.status = status
 
 
+class RequestFailed(RuntimeError):
+    """どの問い合わせ（名前）が、どのステータスで落ちたか。数字・応答の本文は持たない"""
+
+    def __init__(self, failures: list[tuple[str, str]]):
+        self.failures = failures
+        super().__init__(", ".join(f"{name} {why}" for name, why in failures))
+
+
+def _why(e: Exception) -> str:
+    return f"HTTP {e.status}" if isinstance(e, GoogleError) else type(e).__name__
+
+
 def _post_json(url: str, token: str, body: dict, timeout: int = 60) -> dict:
     req = urllib.request.Request(
         url,
@@ -451,18 +479,35 @@ def _post_json(url: str, token: str, body: dict, timeout: int = 60) -> dict:
 
 
 def make_ga4_run(token: str, post: Callable[[str, str, dict], dict] = _post_json) -> Ga4Run:
+    """batchRunReports（1 回 5 件まで）。まとめて落ちたら 1 件ずつ出し直して、落ちた名前を RequestFailed にする"""
     url = f"https://analyticsdata.googleapis.com/v1beta/{GA4_PROPERTY}:batchRunReports"
+
+    def batch(reqs: list[dict]) -> list[dict]:
+        reports = post(url, token, {"requests": reqs}).get("reports", [])
+        if len(reports) != len(reqs):
+            raise RuntimeError("GA4 の応答の数が合いません")
+        return reports
 
     def run(requests: dict[str, dict]) -> dict[str, dict]:
         names = list(requests)
         out: dict[str, dict] = {}
-        for i in range(0, len(names), 5):  # batchRunReports は 1 回 5 件まで
+        failures: list[tuple[str, str]] = []
+        for i in range(0, len(names), 5):
             chunk = names[i:i + 5]
-            resp = post(url, token, {"requests": [requests[n] for n in chunk]})
-            reports = resp.get("reports", [])
-            if len(reports) != len(chunk):
-                raise RuntimeError("GA4 の応答の数が合いません")
-            out.update(zip(chunk, reports))
+            try:
+                out.update(zip(chunk, batch([requests[n] for n in chunk])))
+                continue
+            except Exception as e:  # noqa: BLE001
+                if len(chunk) == 1:
+                    failures.append((chunk[0], _why(e)))
+                    continue
+            for n in chunk:  # どれが落ちたかを確かめる
+                try:
+                    out[n] = batch([requests[n]])[0]
+                except Exception as e:  # noqa: BLE001
+                    failures.append((n, _why(e)))
+        if failures:
+            raise RequestFailed(failures)
         return out
 
     return run
@@ -472,37 +517,67 @@ def make_gsc_run(token: str, site: str = GSC_SITE, post: Callable[[str, str, dic
     url = f"https://searchconsole.googleapis.com/webmasters/v3/sites/{urllib.parse.quote(site, safe='')}/searchAnalytics/query"
 
     def run(bodies: dict[str, dict]) -> dict[str, list]:
-        return {name: post(url, token, body).get("rows", []) for name, body in bodies.items()}
+        out: dict[str, list] = {}
+        failures: list[tuple[str, str]] = []
+        for name, body in bodies.items():
+            try:
+                out[name] = post(url, token, body).get("rows", [])
+            except Exception as e:  # noqa: BLE001
+                failures.append((name, _why(e)))
+        if failures:
+            raise RequestFailed(failures)
+        return out
 
     return run
 
 
-def collect(ga4_run: Ga4Run, gsc_run: GscRun, today: date, site: str = GSC_SITE) -> tuple[dict, list[str]]:
-    """{キー: data} と、取れなかった取得元の一覧を返す。片方が落ちても、もう片方は返す"""
+def _fail(label: str, e: Exception) -> str:
+    return f"{label}: {e}" if isinstance(e, RequestFailed) else f"{label}: {_why(e)}"
+
+
+def collect(ga4_run: Ga4Run, gsc_run: GscRun, today: date, site: str = GSC_SITE) -> tuple[dict, list[str], list[str]]:
+    """({キー: data}, 失敗の一覧, お知らせの一覧) を返す。
+
+    - ga4 キー（Mac と同じ）は記事・検索とは別に問い合わせる。記事・検索が落ちても ga4 は送る
+    - articles・search は、GA4（記事・検索）と GSC の両方が取れた回だけ作る（前回の値を欠けた値で上書きしない）
+    - 失敗・お知らせには、問い合わせの名前とステータスだけを入れる（数字・本文は入れない）
+    """
     errors: list[str] = []
-    ga4_raw = gsc_raw = None
+    notes: list[str] = []
+    overview = content = gsc_raw = None
     optional: dict = {}
     try:
-        ga4_raw = ga4_run(ga4_requests())
+        overview = ga4_run(ga4_overview_requests())
     except Exception as e:  # noqa: BLE001
-        errors.append(f"ga4: {type(e).__name__} {str(e)[:120]}")
-    if ga4_raw is not None:
+        errors.append(_fail("ga4（ga4 キー）", e))
+    try:
+        content = ga4_run(ga4_content_requests())
+    except Exception as e:  # noqa: BLE001
+        errors.append(_fail("ga4（記事・検索）", e))
+    if content is not None:
         for name, req in ga4_optional_requests().items():
             try:
                 optional.update(ga4_run({name: req}))
-            except Exception:  # noqa: BLE001 カスタム定義が無いなど。計測なしにする
+            except Exception as e:  # noqa: BLE001
                 optional[name] = None
+                failed = e.failures[0][1] if isinstance(e, RequestFailed) and e.failures else _why(e)
+                if failed == "HTTP 400":
+                    notes.append(f"{name}: 計測なし（GA4 にカスタム定義が無いとみなす: {failed}）")
+                else:
+                    notes.append(f"{name}: 計測なし（問い合わせの失敗: {failed}）")
     try:
         gsc_raw = gsc_run(gsc_requests(today))
     except Exception as e:  # noqa: BLE001
-        errors.append(f"gsc: {type(e).__name__} {str(e)[:120]}")
+        errors.append(_fail("gsc", e))
 
     out: dict[str, dict] = {}
-    if ga4_raw is not None:
-        out["ga4"] = build_ga4(ga4_raw)
+    if overview is not None:
+        out["ga4"] = build_ga4(overview)
     if gsc_raw is not None:
         out["gsc"] = build_gsc(gsc_raw, today, site)
-    if ga4_raw is not None or gsc_raw is not None:
-        out["articles"] = build_articles(ga4_raw, gsc_raw, today, optional)
-        out["search"] = build_search(ga4_raw, gsc_raw, today)
-    return out, errors
+    if content is not None and gsc_raw is not None:
+        out["articles"] = build_articles(content, gsc_raw, today, optional)
+        out["search"] = build_search(content, gsc_raw, today)
+    elif content is not None or gsc_raw is not None:
+        notes.append("articles・search: GA4 と Search Console の片方が取れなかったので送りません（前回の値のまま）")
+    return out, errors, notes

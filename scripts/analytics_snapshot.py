@@ -23,11 +23,13 @@ import os
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-JST = timezone(timedelta(hours=9))
+# GA4 プロパティの時間帯と同じ。GA4 の yesterday・Search Console の3日前と日付をそろえる
+TOKYO = ZoneInfo("Asia/Tokyo")
 
 
 def _load(name: str, rel: str):
@@ -84,10 +86,13 @@ def main(argv: list[str] | None = None) -> int:
         print("WAVEHACK_API_URL / WAVEHACK_CRON_SECRET がありません", file=sys.stderr)
         return 1
 
-    today = datetime.now(JST).date()
-    data, errors = snap.collect(snap.make_ga4_run(token), snap.make_gsc_run(token, args.site), today, args.site)
+    today = datetime.now(TOKYO).date()
+    data, errors, notes = snap.collect(snap.make_ga4_run(token), snap.make_gsc_run(token, args.site), today, args.site)
+    # 問い合わせの名前とステータスだけ（数字・応答の本文は出さない）
     for e in errors:
         print(f"取得できませんでした: {e}", file=sys.stderr)
+    for note in notes:
+        print(note)
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
