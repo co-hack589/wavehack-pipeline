@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "required": ["drafts"],
+  "properties": {
+    "drafts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["candidate_ids", "slug", "kind", "section", "category", "title", "summary", "body_md", "used_facts"],
+        "properties": {
+          "candidate_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "slug": { "type": "string" },
+          "kind": { "const": "quote" },
+          "section": { "enum": ["domestic", "overseas"] },
+          "category": { "type": "string" },
+          "title": { "type": "string" },
+          "summary": { "type": "string" },
+          "body_md": { "type": "string" },
+          "used_facts": { "type": "array", "items": { "type": "integer" } },
+          "person_centric": { "type": "boolean" },
+          "image_needs_check": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

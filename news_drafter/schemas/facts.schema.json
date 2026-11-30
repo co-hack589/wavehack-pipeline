@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "required": ["topics"],
+  "properties": {
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["candidate_ids", "section", "facts", "unknowns"],
+        "properties": {
+          "candidate_ids": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "section": { "enum": ["domestic", "overseas"] },
+          "org_name": { "type": "string" },
+          "event": { "type": "object", "properties": { "name": { "type": "string" }, "dates": { "type": "string" }, "place": { "type": "string" } } },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["text", "source_quote"],
+              "properties": { "text": { "type": "string" }, "source_quote": { "type": "string" }, "japan": { "type": "boolean" } }
+            }
+          },
+          "unknowns": { "type": "array", "items": { "type": "string" } },
+          "person_centric": { "type": "boolean" },
+          "image_needs_check": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

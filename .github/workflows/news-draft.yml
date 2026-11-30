@@ -1,0 +1,143 @@
+name: news-draft
+
+# ---------------------------------------------------------------------------
+# ニュース（wavehack.surf/news）の引用ニュースを下書き → 機械チェック → 公開する（1日2回）。
+# 運営者の Mac（wavehack-news-drafter・launchd）からの移行。中身は news_drafter/（README.md に安全の作り）。
+#   候補: wavehack-news Worker（30分ごとに RSS を集めて R2 に貯める）を「読むだけの鍵」で読む
+#   下書き: Claude Code（claude -p）。CLAUDE_CODE_OAUTH_TOKEN＝サブスクリプションで動かし、API キーの従量課金は使わない
+#   公開: POST /news/articles（承認なし。確認が要るものは API が #wave-hack-news-review に回す）
+#
+# 鍵はステップごとに分ける（ジョブ全体の env には置かない）
+#   Fetch   : WAVEHACK_API_URL / WAVEHACK_CRON_SECRET / NEWS_WORKER_URL / NEWS_READER_SECRET
+#   Draft   : CLAUDE_CODE_OAUTH_TOKEN だけ（Claude はさらに PATH・HOME・LANG とこのトークンだけの環境で、ツールなしで動く）
+#   Publish : WAVEHACK_API_URL / WAVEHACK_CRON_SECRET
+#
+# 公開リポジトリなので、ログは誰でも見られる。ログに出すのは件数・成否・見送りの理由のコード・公開した記事の URL だけ。
+# 題・本文・事実・候補・API の応答本文は出さない。artifact も置かない（dry-run の結果も残らない。件数だけ見える）。
+#
+# 同じ候補を2度記事にしないのは、公開済みの記事と同じ出典を除くこと（fetch_sources.py・check_drafts.mjs）で守る。
+# 二重起動は concurrency で防ぐ。失敗してから［再実行］しても、公開済みのものは除かれる。
+#
+# Secrets: CLAUDE_CODE_OAUTH_TOKEN（`claude setup-token` で作る）/ NEWS_WORKER_URL / NEWS_READER_SECRET（候補を読むだけ）/
+#          WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（ほかのワークフローと共通）/ SLACK_BOT_TOKEN（失敗通知）
+# Variables: NEWS_DRAFT_ACTIONS_ENABLED — 'true' のときだけ schedule で動く（停止スイッチ。未設定＝止まっている。手動実行はいつでも可）
+#            NEWS_MAX_PER_RUN（既定 3）/ NEWS_CLAUDE_MODEL（既定 sonnet）
+# ---------------------------------------------------------------------------
+
+on:
+  schedule:
+    # JST 7:13 / 17:13（UTC 22:13 / 8:13。混む毎時 0 分を避ける）
+    - cron: '13 22 * * *'
+    - cron: '13 8 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'API に送らない（下書きとチェックまで。ログには件数だけ）'
+        type: boolean
+        default: true
+      sandbox_test:
+        description: '下書きはせず、Claude を閉じ込める作りの確認（test_sandbox.sh）だけを走らせる'
+        type: boolean
+        default: false
+
+concurrency:
+  group: news-draft
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CLAUDE_CODE_VERSION: 2.1.330
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: (github.event_name == 'workflow_dispatch' && !inputs.sandbox_test) || (github.event_name == 'schedule' && vars.NEWS_DRAFT_ACTIONS_ENABLED == 'true')
+    steps:
+      # v4.2.2（タグではなくコミットで固定）
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      # v4.4.0（タグではなくコミットで固定）。Claude Code は Node 22 以上
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Install Claude Code
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude-code" --no-audit --no-fund --loglevel=error \
+            "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          echo "CLAUDE_BIN_DIR=$RUNNER_TEMP/claude-code/node_modules/.bin" >> "$GITHUB_ENV"
+          echo "NEWS_WORK_DIR=$RUNNER_TEMP/wavehack-news" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" --version
+
+      - name: Fetch candidates
+        env:
+          WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
+          WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
+          NEWS_WORKER_URL: ${{ secrets.NEWS_WORKER_URL }}
+          NEWS_READER_SECRET: ${{ secrets.NEWS_READER_SECRET }}
+        run: bash news_drafter/run_drafts.sh fetch
+
+      - name: Draft with Claude (no tools, no other secrets)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          NEWS_MAX_PER_RUN: ${{ vars.NEWS_MAX_PER_RUN }}
+          NEWS_CLAUDE_MODEL: ${{ vars.NEWS_CLAUDE_MODEL }}
+        run: bash news_drafter/run_drafts.sh draft
+
+      - name: Publish
+        env:
+          WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
+          WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            bash news_drafter/run_drafts.sh publish --dry-run
+          else
+            bash news_drafter/run_drafts.sh publish
+          fi
+
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name == 'workflow_dispatch' && inputs.sandbox_test
+    steps:
+      # v4.2.2（タグではなくコミットで固定）
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      # v4.4.0（タグではなくコミットで固定）
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Install Claude Code
+        run: |
+          npm install --prefix "$RUNNER_TEMP/claude-code" --no-audit --no-fund --loglevel=error \
+            "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+          echo "CLAUDE_BIN_DIR=$RUNNER_TEMP/claude-code/node_modules/.bin" >> "$GITHUB_ENV"
+
+      - name: Sandbox test (files, URLs and env vars are out of reach)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: bash news_drafter/test_sandbox.sh
+
+  notify-failure:
+    needs: [draft, sandbox]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # v4.2.2（タグではなくコミットで固定）
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "ニュースの下書き・公開 (news-draft) が失敗しました（Actions のログには件数と理由のコードだけ）"
