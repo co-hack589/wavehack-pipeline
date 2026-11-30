@@ -80,30 +80,43 @@ def quiet(fn, *a, **kw):
 
 
 class ComposeTests(unittest.TestCase):
-    def test_text_follows_reel_script(self):
+    def test_text_is_plain_forecast_table(self):
         d = data()
         text = W.compose(d, d["points"][0], 0)
-        lines = text.split("\n")
-        self.assertEqual(lines[0], "P0（G0）今週末の波予想 12/5-6")
-        self.assertEqual(lines[2], "いちばん良さそうなのは土曜の午前8時ごろ、スコア70/100。")
-        self.assertIn("サイズは肩から頭くらい（約1.3m）。", text)  # size_words / surf_m（リールと同じ）
-        self.assertIn("日曜はももから腰くらい（スコア50）。", text)
-        self.assertIn("うねりは東から周期9秒、風は3m/sのオフショア。", text)
+        self.assertEqual(text.split("\n")[:5], [
+            "週末の波予報｜P0（G0）12/5-6",
+            "",
+            "土曜　肩〜頭（約1.3m）　スコア70",      # size_words / surf_m（リールと同じ）
+            "日曜　もも〜腰（約0.5m）　スコア50",
+            "うねり 東・周期9秒　風 3m/s オフショア",
+        ])
+        self.assertIn("狙うなら土曜の朝（8時ごろ）。", text)
         self.assertIn("G0エリアだと2地点中1地点がおすすめ（土曜）。", text)  # 日中平均55以上（リールと同じ）
         self.assertNotIn("http", text)
         self.assertNotIn("#", text)
-        for w in ("みんな", "皆さん", "保存", "フォロー", "100点満点"):
+        for w in ("みんな", "皆さん", "保存", "フォロー", "100点満点", "いちばん", "穏やか"):
             self.assertNotIn(w, text)
         self.assertLessEqual(W.T.tlen(text), 500)
 
-    def test_both_days_and_no_good_points(self):
+    def test_low_score_has_no_recommendation(self):
         d = data(1)
         P = pt("X", "宮崎", [sl("12:00", 40, 0.6)], [sl("15:00", 45, 0.7)], members=[{"name": "a", "sat": 20, "sun": 30}])
         text = W.compose(d, P)
-        self.assertIn("いちばん良さそうなのは日曜の午後3時ごろ、スコア45/100。", text)
-        self.assertIn("土曜も同じくらいのサイズ（スコア40）。", text)
-        self.assertNotIn("穏やか", text)
+        self.assertIn("日曜　腹〜胸（約0.9m）　スコア45", text)
+        self.assertNotIn("狙うなら", text)
+        self.assertNotIn("強め", text)
         self.assertNotIn("エリア", text)  # おすすめ地点が無いときはエリアの行を出さない
+
+    def test_low_score_strong_wind_fact(self):
+        d = data(1)
+        strong = lambda t, sc: {**sl(t, sc), "wms": 9.0}  # noqa: E731
+        P = pt("X", "千葉北", [strong("09:00", 30)], [strong("15:00", 20)], members=[])
+        self.assertTrue(W.compose(d, P).endswith("土日とも風が強め。"))
+
+    def test_band(self):
+        self.assertEqual(W.band("07:00"), "朝（7時ごろ）")
+        self.assertEqual(W.band("12:00"), "昼（12時ごろ）")
+        self.assertEqual(W.band("16:00"), "夕方（16時ごろ）")
 
     def test_period_across_months(self):
         self.assertEqual(W.period({"saturday": "2027-01-30", "sunday": "2027-01-31"}), "1/30-31")
@@ -115,7 +128,7 @@ class ComposeTests(unittest.TestCase):
             key, s, _ = W.best(P)
             cap = publish_reels.caption(d, P)
             self.assertIn(f"SCORE {s['score']}", cap)
-            self.assertIn(f"スコア{s['score']}/100", W.compose(d, P))
+            self.assertIn(f"スコア{s['score']}", W.compose(d, P))
 
     def test_light_closer_only_sometimes(self):
         d = data()

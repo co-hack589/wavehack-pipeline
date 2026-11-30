@@ -4,7 +4,7 @@
   エリアのおすすめ地点数はリールの台本（reel/narration_scenes.lines）・キャプション（reel/publish_reels.caption）と
   同じ選び方・同じ表現で書き、計算し直さない（サイズの言い回しは narration_scenes.size_words をそのまま使う）。
 
-形: 地点ごとに独立した1投稿（9本、各 topic_tag=サーフィン）。1行目は「木崎浜（宮崎）今週末の波予想 12/6-7」。
+形: 地点ごとに独立した1投稿（9本、各 topic_tag=サーフィン）。1行目は「週末の波予報｜木崎浜（宮崎）12/5-6」。
   1行目で投稿済みかを判定するので、週と地点ごとに変わる。リンクは入れない。
 
 投稿の時刻: 木曜 START（17:00 JST）から週次リールと同じ順に INTERVAL_MIN 分おき（17:00〜22:20）。
@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "reel"))
 import slack_files  # noqa: E402
 import threads_posts as T  # noqa: E402
-from narration_scenes import jtime, size_words, surf_m  # noqa: E402
+from narration_scenes import size_words, surf_m  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 TOPIC_TAG = "サーフィン"
@@ -43,7 +43,8 @@ START = (17, 0)          # 木曜の投稿開始（JST）
 INTERVAL_MIN = 40        # 9本 → 17:00〜22:20
 DEADLINE = (9, 0)        # 土曜のこの時刻を過ぎたら出さない（reel/wait_until_post.py と同じ）
 EARLY_HOURS = 12         # 開始のこれより前に起動したら何もしない（木曜以外の手動実行で3ジョブ待ち続けない）
-GOOD = 55                # エリアのおすすめ地点 = 日中平均スコア 55 以上（リールと同じ）
+STRONG_WIND = 8          # m/s。これ以上なら「風が強め」（threads_daily の「強め」と同じ）
+GOOD = 55                # エリアのおすすめ地点 = 日中平均スコア 55 以上（リールと同じ）。「狙うなら」もベストがこれ以上のときだけ
 DAYJ = {"sat": "土曜", "sun": "日曜"}
 CLOSERS = ("週末どこ入るか決めた？", "入る人いたら様子教えてください。")
 CLOSER_EVERY = 4         # 4本に1本だけ軽い一言（9本中2本）
@@ -60,7 +61,7 @@ def period(data: dict) -> str:
 
 
 def head(data: dict, P: dict) -> str:
-    return f"{P['name']}（{P['group']}）今週末の波予想 {period(data)}"
+    return f"週末の波予報｜{P['name']}（{P['group']}）{period(data)}"
 
 
 def best(P: dict) -> tuple[str, dict, dict]:
@@ -70,23 +71,34 @@ def best(P: dict) -> tuple[str, dict, dict]:
     return key, s, max(P["days"][other], key=lambda x: x["score"])
 
 
+def short_size(m: float, per: float | None) -> str:
+    """size_words（台本の言い回し）を表の形に縮める: 「腹から胸くらい」→「腹〜胸」。"""
+    return size_words(m, per).replace("くらい", "").replace("から", "〜")
+
+
+def band(t: str) -> str:
+    h = int(t[:2])
+    name = "朝" if h < 10 else "昼" if h < 14 else "夕方"
+    return f"{name}（{h}時ごろ）"
+
+
 def compose(data: dict, P: dict, index: int = 0) -> str:
-    """人が書いている体で、宣伝っぽい締めは入れない。軽い一言は CLOSER_EVERY 本に1本だけ。
-    「エリア全体が穏やか」の言い回し（台本で使う）は実際とずれることがあるので Threads では出さない。"""
-    key, s, o = best(P)
-    other = "sun" if key == "sat" else "sat"
-    size = size_words(s["h"], s.get("per"))
-    both = abs(o["h"] - s["h"]) < 0.3  # 台本の「土日とも」と同じ判定
+    """推薦ではなく、主要ポイントの週末の予報を淡々と確認できる形（点が低くても違和感が出ないように）。
+    土日それぞれのベスト slot（サイズ・m・スコア）、うねり・風はベストの slot の値。
+    「狙うなら」はベストが GOOD 点以上のときだけ。低いときはデータで言える事実（土日とも風が強め）だけ。
+    「エリア全体が穏やか」の言い回し（台本で使う）は実際とずれることがあるので出さない。"""
+    key, s, _ = best(P)
+    day_best = {k: max(P["days"][k], key=lambda x: x["score"]) for k in ("sat", "sun")}
     good = sum(1 for m in P["members"] if (m[key] or 0) >= GOOD)
-    lines = [
-        head(data, P),
-        "",
-        f"いちばん良さそうなのは{DAYJ[key]}の{jtime(s['t'])}ごろ、スコア{s['score']}/100。",
-        f"サイズは{size}（約{surf_m(s['h'], s.get('per')):.1f}m）。",
-        (f"{DAYJ[other]}も同じくらいのサイズ（スコア{o['score']}）。" if both
-         else f"{DAYJ[other]}は{size_words(o['h'], o.get('per'))}（スコア{o['score']}）。"),
-        f"うねりは{s['swell']}から周期{round(s['per'])}秒、風は{s['wms']:.0f}m/sの{s['wind']}。",
-    ]
+    lines = [head(data, P), ""]
+    for k in ("sat", "sun"):
+        x = day_best[k]
+        lines.append(f"{DAYJ[k]}　{short_size(x['h'], x.get('per'))}（約{surf_m(x['h'], x.get('per')):.1f}m）　スコア{x['score']}")
+    lines.append(f"うねり {s['swell']}・周期{round(s['per'])}秒　風 {s['wms']:.0f}m/s {s['wind']}")
+    if s["score"] >= GOOD:
+        lines += ["", f"狙うなら{DAYJ[key]}の{band(s['t'])}。"]
+    elif all(day_best[k]["wms"] >= STRONG_WIND for k in ("sat", "sun")):
+        lines += ["", "土日とも風が強め。"]
     if good:
         lines += ["", f"{P['group']}エリアだと{len(P['members'])}地点中{good}地点がおすすめ（{DAYJ[key]}）。"]
     if index % CLOSER_EVERY == CLOSER_EVERY - 1:
