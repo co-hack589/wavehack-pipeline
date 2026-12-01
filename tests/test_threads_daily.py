@@ -195,7 +195,8 @@ class RunTests(unittest.TestCase):
 
     def test_fresh_boundary(self):
         self.assertTrue(D.is_fresh(dash([], run="2026-11-30T06:00:00+00:00"), DAY)[0])   # 前日 15時 JST
-        self.assertFalse(D.is_fresh(dash([], run="2026-11-30T00:00:00+00:00"), DAY)[0])  # 前日 09時 JST
+        self.assertTrue(D.is_fresh(dash([], run="2026-11-30T00:00:00+00:00"), DAY)[0])   # 前日 09時 JST（夜の更新が遅れた朝用に可）
+        self.assertFalse(D.is_fresh(dash([], run="2026-11-29T18:00:00+00:00"), DAY)[0])  # 前日 03時 JST
 
     def test_retry_once_then_notify(self):
         FakeThreads.fail = 1
