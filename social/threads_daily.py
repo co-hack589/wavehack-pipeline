@@ -42,7 +42,7 @@ PER_AREA = 2
 FALLBACK_LINES = 3
 GOOD_DROP = 5       # 狙い目 = 最高点 − この点以上が続く時間
 TOPIC_TAG = "サーフィン"
-FRESH_HOURS = 12    # run_base_utc が今日 0時 JST からこの時間前より新しければ「新しい」
+FRESH_HOURS = 18    # run_base_utc が今日 0時 JST からこの時間前より新しければ「新しい」（前日朝9時の発表回も可。夜の更新が遅れた日も出すため）
 WEEKDAYS = "月火水木金土日"
 CLOSERS = ("今日入る人いますか？", "入ったら波の様子を教えてください。", "どこに行くか決まりましたか？")
 
