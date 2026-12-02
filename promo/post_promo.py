@@ -3,6 +3,9 @@
   python promo/post_promo.py --pick            # 今日（JST）の投稿があり未投稿なら動画名を出力
   python promo/post_promo.py --video promo2.mp4 --file work/promo2.mp4
 
+crosspost: ["facebook", "threads"] を持つ投稿は、Instagram に出したあと同じ動画を Facebook ページ・Threads にも出す
+（その投稿だけは FB_REELS_ENABLED / THREADS_ENABLED に関係なく出す。Threads の本文は threads_caption があればそれ、無ければ caption を 500 字に縮めたもの）。
+
 after_app_version を持つ投稿は、date 以降で App Store の公開中の版がその版以上になった最初の日に投稿する
 （iTunes lookup API で確認。例: 新機能の紹介リールを、その機能が入った版の公開後に出す）。
 """
@@ -19,6 +22,10 @@ sys.path.insert(0, str(HERE.parent / "edu"))
 sys.path.insert(0, str(HERE.parent / "reel"))
 from publish_edu import publish  # noqa: E402
 from publish_reels import IG  # noqa: E402
+sys.path.insert(0, str(HERE.parent / "social"))
+import os  # noqa: E402
+import fb_reels  # noqa: E402
+import threads_posts  # noqa: E402
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
 APP_ID = "6793724234"
@@ -60,8 +67,16 @@ def main() -> int:
         return 0
     p = next(p for p in posts if p["video"] == a.video)
     if p["caption"].split("\n", 1)[0] in posted:
-        print("投稿済み"); return 0
-    print("published", publish(ig, a.file, p["caption"], 2500))
+        print("Instagram は投稿済み")
+    else:
+        print("published", publish(ig, a.file, p["caption"], 2500))
+    cross = p.get("crosspost") or []
+    if "facebook" in cross:
+        os.environ["FB_REELS_ENABLED"] = "true"
+        print("facebook", fb_reels.crosspost(a.file, p["caption"]))
+    if "threads" in cross:
+        os.environ["THREADS_ENABLED"] = "true"
+        print("threads", threads_posts.crosspost(a.file, p.get("threads_caption") or p["caption"]))
     return 0
 
 

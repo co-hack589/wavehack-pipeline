@@ -56,6 +56,11 @@ jobs:
 
       - name: Publish
         if: steps.wait.outputs.publish == 'true'
+        env:
+          # crosspost を持つ投稿だけ Facebook ページ・Threads にも出す（失敗は警告と Slack 通知だけ）
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
         run: python3 promo/post_promo.py --video "${{ steps.pick.outputs.video }}" --file "work/${{ steps.pick.outputs.video }}"
 
   notify-failure:
