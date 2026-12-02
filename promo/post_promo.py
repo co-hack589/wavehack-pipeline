@@ -63,7 +63,8 @@ def main() -> int:
     posted = {c.split("\n", 1)[0] for c in ig.recent_captions(30)}
     if a.pick:
         today = datetime.datetime.now(JST).date().isoformat()
-        print(next((p["video"] for p in posts if p["caption"].split("\n", 1)[0] not in posted and due(p, today)), ""))
+        # crosspost を持つ投稿は Instagram に出たあとも選ぶ（Facebook・Threads は各自で投稿済みかを見て二重投稿しない）
+        print(next((p["video"] for p in posts if (p["caption"].split("\n", 1)[0] not in posted or p.get("crosspost")) and due(p, today)), ""))
         return 0
     p = next(p for p in posts if p["video"] == a.video)
     if p["caption"].split("\n", 1)[0] in posted:
