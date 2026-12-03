@@ -151,13 +151,13 @@ def publish_story(image: Path, key: str) -> str:
 
 
 def _thursday_19(data: dict) -> float | None:
-    """その週の木曜 19:00 JST（UNIX 秒）。reel_data の saturday（YYYY-MM-DD）から2日前。"""
+    """その週の木曜 18:00 JST（UNIX 秒）。reel_data の saturday（YYYY-MM-DD）から2日前。"""
     import datetime as _dt
     try:
         sat = _dt.date.fromisoformat(str(data.get("saturday")))
     except ValueError:
         return None
-    thu = _dt.datetime.combine(sat - _dt.timedelta(days=2), _dt.time(19, 0), _dt.timezone(_dt.timedelta(hours=9)))
+    thu = _dt.datetime.combine(sat - _dt.timedelta(days=2), _dt.time(18, 0), _dt.timezone(_dt.timedelta(hours=9)))
     return thu.timestamp()
 
 
@@ -192,7 +192,7 @@ def main() -> int:
         targets = [P for P in targets if P["name"] not in skipped]
     failed = []
     # 11/19 運営者の指示: 予定（木曜19:00から15分おき）より遅れている日は待たず、できたものからまとめて出す。
-    # 各地点の予定時刻（19:00 + i×間隔）まで待つだけにする。予定どおりの日はこれまでと同じ15分おき
+    # 各地点の予定時刻（18:00 + i×間隔）まで待つだけにする。予定どおりの日はこれまでと同じ15分おき
     t19 = _thursday_19(data)
     for i, P in enumerate(targets):
         if i and not a.dry_run:

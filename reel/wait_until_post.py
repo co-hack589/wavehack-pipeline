@@ -1,6 +1,6 @@
-"""週末リールの投稿開始時刻（対象の土曜の2日前＝木曜 19:00 JST）まで待つ。
+"""週末リールの投稿開始時刻（対象の土曜の2日前＝木曜 18:00 JST）まで待つ。
 
-GitHub Actions の1ジョブは最長6時間なので、朝に動画を作ってから 19:00 まで待つときは
+GitHub Actions の1ジョブは最長6時間なので、朝に動画を作ってから 18:00 まで待つときは
 --cap で1ジョブ内の待ち時間を区切り、次のジョブで残りを待つ。
 土曜 9:00 を過ぎていれば週末の予報としては遅すぎるので publish=false を出力する。
 
@@ -23,7 +23,7 @@ def main() -> int:
     ap.add_argument("--now", action="store_true", help="待たずに投稿する（手動実行の post_now）")
     a = ap.parse_args()
     sat = datetime.date.fromisoformat(a.saturday)
-    start = datetime.datetime.combine(sat - datetime.timedelta(days=2), datetime.time(19, 0), JST)
+    start = datetime.datetime.combine(sat - datetime.timedelta(days=2), datetime.time(18, 0), JST)
     deadline = datetime.datetime.combine(sat, datetime.time(9, 0), JST)
     now = datetime.datetime.now(JST)
     ok = "true"

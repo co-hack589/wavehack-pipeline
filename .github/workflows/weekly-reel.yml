@@ -1,7 +1,7 @@
 name: weekly-reel
 
 # ---------------------------------------------------------------------------
-# 毎週木曜「週末の波予想」リール（主要9地点）を生成し、19:00 JST から15分おきに Instagram へ投稿する。
+# 毎週木曜「週末の波予想」リール（主要9地点）を生成し、18:00 JST から15分おきに Instagram へ投稿する。
 #   R2 dashboard.json → reel/build_reel_data.py → reel/narration_scenes.py（Gemini TTS Aoede、枠切れ時は Cloud TTS Autonoe）
 #   → reel/render_reel.py（Chrome でコマ撮り + ffmpeg）→ reel/publish_reels.py（resumable upload）
 #
@@ -23,10 +23,10 @@ name: weekly-reel
 #   動画の失敗や遅れに左右されない。1ジョブ6時間の上限があるため、待ちが持ち時間を超えたら次のジョブ
 #   （threads-text-2 → 3）が続きから出す。手動実行の dry_run では本文を Summary と artifact に出すだけ。
 #
-# ジョブ構成: build（動画生成）→ hold（19:00 まで待つ前半）→ publish（残りを待って 19:00 から投稿）。
+# ジョブ構成: build（動画生成）→ hold（18:00 まで待つ前半）→ publish（残りを待って 18:00 から投稿）。
 #   GitHub の定期実行は数時間遅れることがあるため（10/8 は7時間、10/15 は5時間）、朝から何度も起動して
-#   早めに動画を作っておく。1ジョブは最長6時間なので、19:00 までの待ちを hold と publish に分けている。
-#   最初の実行が 19:00 まで待っている間、後続の起動は concurrency で待機し、順番が来たら
+#   早めに動画を作っておく。1ジョブは最長6時間なので、18:00 までの待ちを hold と publish に分けている。
+#   最初の実行が 18:00 まで待っている間、後続の起動は concurrency で待機し、順番が来たら
 #   publish_reels.py --pending で「今週の未投稿ポイント」だけを対象にする（全部投稿済みなら何もせず終わる）。
 #   このため途中で失敗しても、次の起動が残りだけを作り直して投稿する（Gemini の枠も残りの分しか使わない）。
 # ---------------------------------------------------------------------------
@@ -47,7 +47,7 @@ on:
         type: boolean
         default: true
       post_now:
-        description: '19:00 を待たずにすぐ投稿を始める'
+        description: '18:00 を待たずにすぐ投稿を始める'
         type: boolean
         default: false
       points:
@@ -169,7 +169,7 @@ jobs:
           retention-days: 14
 
   hold:
-    # 朝に起動した場合、19:00 まで最大 5時間40分 ここで待つ（残りは publish ジョブで待つ）
+    # 朝に起動した場合、18:00 まで最大 5時間40分 ここで待つ（残りは publish ジョブで待つ）
     needs: build
     if: needs.build.outputs.pending != '' && !inputs.dry_run && !inputs.silent
     runs-on: ubuntu-latest
@@ -199,7 +199,7 @@ jobs:
           name: weekly-reel-${{ github.run_id }}
           path: work
 
-      - name: Wait until 19:00 JST (Thursday of this weekend)
+      - name: Wait until 18:00 JST (Thursday of this weekend)
         id: wait
         run: python3 reel/wait_until_post.py --saturday ${{ needs.build.outputs.saturday }} ${{ inputs.post_now && '--now' || '' }}
 
@@ -220,7 +220,7 @@ jobs:
           print("story", publish_story(__import__("pathlib").Path(os.environ["WORK"] + "/story.jpg"), f"story-week-{data['saturday']}.jpg"))
           EOF
 
-      - name: Publish reels (19:00〜 15分おき)
+      - name: Publish reels (18:00〜 15分おき)
         if: steps.wait.outputs.publish == 'true'
         env:
           # Instagram に出せた地点は Facebook ページにもリールで出す（失敗は警告だけ。FB_REELS_ENABLED='true' のときだけ）
