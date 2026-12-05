@@ -1,0 +1,104 @@
+name: ads-daily-report
+
+# ---------------------------------------------------------------------------
+# 毎朝 JST 08:03 ごろ、Meta 広告の前日分のまとめを Slack #wave-hack-ads に送る。
+#   1. Meta 広告の数字を取り直して API に送る（analytics-snapshot の meta-ads ジョブと同じスクリプト。失敗しても 2 へ進む）
+#   2. wavehack-api の POST /internal/ads-daily-report を叩く（文面・送信・1 日 1 回の判定は API 側）
+#
+# 起動は Cloudflare Worker wavehack-warmer が JST 08:03（予備 09:33）に workflow_dispatch（trigger=schedule）で行う。
+# 予定表は warmer の src/dispatch_schedule.ts。同じ日に 2 回起動しても API が 2 回目を送らない（notification_claims）。
+#
+# 止めるスイッチ
+#   - API（Render）: ADS_DAILY_REPORT_ENABLED=off、または ADS_DAILY_REPORT_LAST_DAY（既定 2026-12-25 の分で終わり）
+#   - ここ: Variables ADS_DAILY_REPORT_ACTIONS_ENABLED='false' で定期実行のジョブを skip（未設定は動く）
+#
+# Secrets: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（共通）/ META_ADS_ACCESS_TOKEN・META_AD_ACCOUNT_ID（任意）/ SLACK_BOT_TOKEN（失敗通知）
+# 公開リポジトリなので、数字や文面はログに出さない（手動の dry_run も API の応答の有無だけ出す）。
+# ---------------------------------------------------------------------------
+
+on:
+  workflow_dispatch:
+    inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
+      day:
+        description: 'まとめる日（YYYY-MM-DD・JST）。空なら前日'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Slack に送らず、API が文面を作れるかだけ確かめる'
+        type: boolean
+        default: false
+
+concurrency:
+  group: ads-daily-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.ADS_DAILY_REPORT_ACTIONS_ENABLED != 'false'
+    steps:
+      # v4.2.2（タグではなくコミットで固定）
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Refresh Meta ads snapshot
+        continue-on-error: true
+        env:
+          META_ADS_ACCESS_TOKEN: ${{ secrets.META_ADS_ACCESS_TOKEN }}
+          META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+          META_ADS_SINCE: ${{ vars.META_ADS_SINCE }}
+          META_ADS_API_VERSION: ${{ vars.META_ADS_API_VERSION }}
+          WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
+          WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "dry_run: 取り直しはしない"
+            exit 0
+          fi
+          python3 scripts/meta_ads_snapshot.py --post
+
+      - name: Send daily report
+        id: send
+        env:
+          API_URL: ${{ secrets.WAVEHACK_API_URL }}
+          CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
+          DAY: ${{ inputs.day }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::warning::WAVEHACK_API_URL / WAVEHACK_CRON_SECRET が未設定です。スキップします。"
+            exit 0
+          fi
+          BODY=$(DAY="$DAY" DRY_RUN="$DRY_RUN" python3 -c 'import json,os; b={}; d=os.environ.get("DAY","").strip(); b.update({"day": d} if d else {}); b.update({"dry_run": True} if os.environ.get("DRY_RUN")=="true" else {}); print(json.dumps(b))')
+          set +e
+          STATUS=$(curl -sS -m 90 -o /tmp/report.json -w "%{http_code}" \
+            -X POST "$API_URL/internal/ads-daily-report" \
+            -H "authorization: Bearer $CRON_SECRET" \
+            -H "content-type: application/json" \
+            -d "$BODY")
+          RC=$?
+          set -e
+          # 文面（数字）はログに出さない。結果の種類だけ
+          python3 -c 'import json; r=json.load(open("/tmp/report.json")); print({k: r.get(k) for k in ("ok","sent","skipped","day","has_data","dry_run","error")})' 2>/dev/null || true
+          echo "HTTP $STATUS (curl rc=$RC)"
+          if [ "$RC" -ne 0 ] || [ "$STATUS" -ge 400 ]; then
+            echo "failed=HTTP $STATUS / curl rc=$RC" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Notify Slack on failure
+        if: steps.send.outputs.failed != ''
+        uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "Meta 広告の毎朝のまとめ (ads-daily-report) が失敗しました (${{ steps.send.outputs.failed }})。予備の回か手動の再実行で送り直せます"
