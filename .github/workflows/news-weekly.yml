@@ -13,19 +13,26 @@ name: news-weekly
 # 画像: API が写真ライブラリ（kind=weekly）から選ぶ。Codex のイラストは運営者の Mac（wavehack-news-drafter/illustrate.sh）で後から差し替える。
 #
 # Secrets: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET / CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN（R2 を読むだけ）/ SLACK_BOT_TOKEN（失敗通知）
-# Variables: NEWS_WEEKLY_ENABLED — 'true' のときだけ schedule で動く（停止スイッチ。初期値は未設定＝止まっている）
+# Variables: NEWS_WEEKLY_ENABLED — 'true' のときだけ定期実行（schedule・warmer の trigger=schedule）で動く（停止スイッチ。初期値は未設定＝止まっている）
 # 公開リポジトリなので、本文はログに出さない（題と件数だけ）。dry-run の結果は短期間の artifact に置く。
 # ---------------------------------------------------------------------------
 
 on:
-  schedule:
-    # JST 月 07:07 / 09:07 / 11:07 / 15:07（UTC では日曜 22:07〜月曜 06:07）
-    - cron: '7 22 * * 0'
-    - cron: '7 0 * * 1'
-    - cron: '7 2 * * 1'
-    - cron: '7 6 * * 1'
+  # 定期実行は Cloudflare Worker wavehack-warmer が JST 月 07:07 / 09:07 / 11:07 / 15:07 に workflow_dispatch（trigger=schedule）で起動する
+  # （GitHub の schedule が抜けるため。2026-12 切り替え）。15:07 の回だけ warmer が allow_partial=true も渡す。予定表は warmer の src/dispatch_schedule.ts
+  # schedule:
+  #   # JST 月 07:07 / 09:07 / 11:07 / 15:07（UTC では日曜 22:07〜月曜 06:07）
+  #   - cron: '7 22 * * 0'
+  #   - cron: '7 0 * * 1'
+  #   - cron: '7 2 * * 1'
+  #   - cron: '7 6 * * 1'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       week_start:
         description: '週の月曜 YYYY-MM-DD（空なら直前の月〜日）'
         type: string
@@ -50,7 +57,8 @@ jobs:
   recap:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    if: github.event_name == 'workflow_dispatch' || vars.NEWS_WEEKLY_ENABLED == 'true'
+    # trigger=schedule の dispatch は schedule と同じ扱い（停止スイッチを見る・dry_run の既定値 true は使わない）
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.NEWS_WEEKLY_ENABLED == 'true'
     env:
       WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
       WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
@@ -62,7 +70,8 @@ jobs:
       - name: Build and publish
         env:
           WEEK_START: ${{ inputs.week_start }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run }}
+          # 最後の回（JST 月 15:07）: warmer が allow_partial=true を渡す。github.event.schedule は schedule を戻したとき用
           ALLOW_PARTIAL: ${{ (github.event_name == 'workflow_dispatch' && inputs.allow_partial) || github.event.schedule == '7 6 * * 1' }}
         run: |
           args=(--store r2)

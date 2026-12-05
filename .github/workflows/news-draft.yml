@@ -20,17 +20,24 @@ name: news-draft
 #
 # Secrets: CLAUDE_CODE_OAUTH_TOKEN（`claude setup-token` で作る）/ NEWS_WORKER_URL / NEWS_READER_SECRET（候補を読むだけ）/
 #          WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（ほかのワークフローと共通）/ SLACK_BOT_TOKEN（失敗通知）
-# Variables: NEWS_DRAFT_ACTIONS_ENABLED — 'true' のときだけ schedule で動く（停止スイッチ。未設定＝止まっている。手動実行はいつでも可）
+# Variables: NEWS_DRAFT_ACTIONS_ENABLED — 'true' のときだけ定期実行（schedule・warmer の trigger=schedule）で動く（停止スイッチ。未設定＝止まっている。手動実行はいつでも可）
 #            NEWS_MAX_PER_RUN（既定 3）/ NEWS_CLAUDE_MODEL（既定 sonnet）
 # ---------------------------------------------------------------------------
 
 on:
-  schedule:
-    # JST 7:13 / 17:13（UTC 22:13 / 8:13。混む毎時 0 分を避ける）
-    - cron: '13 22 * * *'
-    - cron: '13 8 * * *'
+  # 定期実行は Cloudflare Worker wavehack-warmer が JST 7:13 / 17:13 に workflow_dispatch（trigger=schedule）で起動する
+  # （GitHub の schedule は抜けて一度も自動で動かなかったため。2026-12 切り替え）。予定表は warmer の src/dispatch_schedule.ts
+  # schedule:
+  #   # JST 7:13 / 17:13（UTC 22:13 / 8:13。混む毎時 0 分を避ける）
+  #   - cron: '13 22 * * *'
+  #   - cron: '13 8 * * *'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       dry_run:
         description: 'API に送らない（下書きとチェックまで。ログには件数だけ）'
         type: boolean
@@ -54,7 +61,8 @@ jobs:
   draft:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: (github.event_name == 'workflow_dispatch' && !inputs.sandbox_test) || (github.event_name == 'schedule' && vars.NEWS_DRAFT_ACTIONS_ENABLED == 'true')
+    # trigger=schedule の dispatch は schedule と同じ扱い（停止スイッチを見る・dry_run と sandbox_test の既定値は使わない）
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && !inputs.sandbox_test) || ((github.event_name == 'schedule' || inputs.trigger == 'schedule') && vars.NEWS_DRAFT_ACTIONS_ENABLED == 'true')
     steps:
       # v4.2.2（タグではなくコミットで固定）
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -93,7 +101,7 @@ jobs:
         env:
           WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
           WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             bash news_drafter/run_drafts.sh publish --dry-run
@@ -104,7 +112,7 @@ jobs:
   sandbox:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.event_name == 'workflow_dispatch' && inputs.sandbox_test
+    if: github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.sandbox_test
     steps:
       # v4.2.2（タグではなくコミットで固定）
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

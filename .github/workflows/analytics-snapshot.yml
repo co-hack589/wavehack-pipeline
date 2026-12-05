@@ -11,17 +11,24 @@ name: analytics-snapshot
 #   このリポジトリの refs/heads/main からだけ使える（provider の条件）。
 #
 # Secrets: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（ほかのワークフローと共通）/ SLACK_BOT_TOKEN（失敗通知）
-# Variables: ANALYTICS_ACTIONS_ENABLED — 'true' のときだけ schedule で動く（停止スイッチ。未設定＝止まっている）
+# Variables: ANALYTICS_ACTIONS_ENABLED — 'true' のときだけ定期実行（schedule・warmer の trigger=schedule）で動く（停止スイッチ。未設定＝止まっている）
 # 公開リポジトリなので、数字はログに出さない（送ったキーと件数だけ）。
 # 1 回 1 分弱 × 8 回/日 ≒ 月 240 分以下（公開リポジトリは Actions の分数が無料）。
 # ---------------------------------------------------------------------------
 
 on:
-  schedule:
-    # 3 時間ごと（UTC 0:23 起点。混む毎時 0 分を避ける）
-    - cron: '23 */3 * * *'
+  # 定期実行は Cloudflare Worker wavehack-warmer が JST 0:23 起点の 3 時間ごとに workflow_dispatch（trigger=schedule）で起動する
+  # （GitHub の schedule が抜けて 1 日 1 回程度しか動かなかったため。2026-12 切り替え）。予定表は warmer の src/dispatch_schedule.ts
+  # schedule:
+  #   # 3 時間ごと（UTC 0:23 起点。混む毎時 0 分を避ける）
+  #   - cron: '23 */3 * * *'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       dry_run:
         description: 'API に送らず、集計できるかだけ確かめる（数字はログに出さない）'
         type: boolean
@@ -38,7 +45,8 @@ jobs:
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.event_name == 'workflow_dispatch' || vars.ANALYTICS_ACTIONS_ENABLED == 'true'
+    # trigger=schedule の dispatch は schedule と同じ扱い（停止スイッチを見る）
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.ANALYTICS_ACTIONS_ENABLED == 'true'
     permissions:
       contents: read
       id-token: write
@@ -65,7 +73,7 @@ jobs:
           GOOGLE_ACCESS_TOKEN: ${{ steps.gcp.outputs.access_token }}
           WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
           WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             python3 scripts/analytics_snapshot.py
