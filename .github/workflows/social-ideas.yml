@@ -9,21 +9,28 @@ name: social-ideas
 # 2回目以降は API にその週の batch があれば何もせず終わる（送信が重なっても API が 409 batch_exists を返す）。
 #
 # Secrets: ANTHROPIC_API_KEY（文章生成。未設定なら GEMINI_API_KEY の Gemini で動く）/ GEMINI_API_KEY / WAVEHACK_API_URL / WAVEHACK_CRON_SECRET / SLACK_BOT_TOKEN（失敗通知）
-# Variables: SOCIAL_IDEAS_ENABLED — 'true' のときだけ schedule で動く（停止スイッチ）。SOCIAL_IDEAS_COUNT — 本数（既定 5）
+# Variables: SOCIAL_IDEAS_ENABLED — 'true' のときだけ定期実行（schedule・warmer の trigger=schedule）で動く（停止スイッチ）。SOCIAL_IDEAS_COUNT — 本数（既定 5）
 # 手動実行で from_file（例 social/manual/2026-11-24.json）を渡すと、LLM を使わずそのファイルの台本を同じ機械検査にかけて送る（--from-file）。
 # 公開リポジトリなので、ネタ・台本はログに出さない（題と検査結果だけ）。dry-run の結果は短期間の artifact に置く。
 # ---------------------------------------------------------------------------
 
 on:
-  schedule:
-    # JST 日 22:07 / 月 01:07 / 04:07 / 06:07 / 09:07（UTC では日曜 13:07〜月曜 00:07）
-    - cron: '7 13 * * 0'
-    - cron: '7 16 * * 0'
-    - cron: '7 19 * * 0'
-    - cron: '7 21 * * 0'
-    - cron: '7 0 * * 1'
+  # 定期実行は Cloudflare Worker wavehack-warmer が JST 日 22:07 / 月 01:07 / 04:07 / 06:07 / 09:07 に workflow_dispatch（trigger=schedule）で起動する
+  # （GitHub の schedule が抜けたり遅れたりするため。2026-12 切り替え）。予定表は warmer の src/dispatch_schedule.ts
+  # schedule:
+  #   # JST 日 22:07 / 月 01:07 / 04:07 / 06:07 / 09:07（UTC では日曜 13:07〜月曜 00:07）
+  #   - cron: '7 13 * * 0'
+  #   - cron: '7 16 * * 0'
+  #   - cron: '7 19 * * 0'
+  #   - cron: '7 21 * * 0'
+  #   - cron: '7 0 * * 1'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       dry_run:
         description: 'API に送らず結果を artifact に置くだけ'
         type: boolean
@@ -48,7 +55,8 @@ jobs:
   ideas:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    if: github.event_name == 'workflow_dispatch' || vars.SOCIAL_IDEAS_ENABLED == 'true'
+    # trigger=schedule の dispatch は schedule と同じ扱い（停止スイッチを見る・dry_run の既定値 true と from_file は使わない）
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.SOCIAL_IDEAS_ENABLED == 'true'
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -60,11 +68,11 @@ jobs:
 
       - name: Ideas and scripts
         env:
-          FROM_FILE: ${{ github.event_name == 'workflow_dispatch' && inputs.from_file || '' }}
+          FROM_FILE: ${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.from_file || '' }}
         run: |
           src=()
           if [ -n "$FROM_FILE" ]; then src=(--from-file "$FROM_FILE"); fi
-          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}" = "true" ]; then
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run }}" = "true" ]; then
             python3 social/ideas_agent.py "${src[@]}" --dry-run --out social-ideas.json
           else
             python3 social/ideas_agent.py "${src[@]}"

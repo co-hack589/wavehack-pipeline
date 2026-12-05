@@ -14,9 +14,18 @@ name: threads-token-refresh
 # ---------------------------------------------------------------------------
 
 on:
-  schedule:
-    - cron: '23 1 * * 1'  # 毎週月曜 JST 10:23
+  # 定期実行は Cloudflare Worker wavehack-warmer が毎週月曜 JST 10:23 に workflow_dispatch（trigger=schedule）で起動する
+  # （GitHub の schedule が抜けたり遅れたりするため。2026-12 切り替え）。予定表は warmer の src/dispatch_schedule.ts
+  # 手動でも定期でも動きは同じ（trigger は warmer が付ける入力を受けるためだけにある）
+  # schedule:
+  #   - cron: '23 1 * * 1'  # 毎週月曜 JST 10:23
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
 
 permissions:
   contents: read

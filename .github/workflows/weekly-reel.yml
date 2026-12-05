@@ -13,7 +13,7 @@ name: weekly-reel
 #   THREADS_ACCESS_TOKEN                         — Threads（@wavehack_jp）にも同じ動画を出す（任意。threads-token-refresh.yml が週1回延長）
 # Gemini 無料枠（1日約21回）が尽きた地点は Cloud TTS（Chirp 3 HD Autonoe）で作る。Workload Identity 連携でキーなし認証（GCP wavehack-501114 / SA reel-tts、このリポジトリからのみ利用可）。
 # 任意の Variables:
-#   WEEKLY_REEL_ENABLED — 'true' のときだけ schedule 実行で投稿（停止スイッチ）
+#   WEEKLY_REEL_ENABLED — 'true' のときだけ定期実行（schedule・warmer の trigger=schedule）で投稿（停止スイッチ）
 #   FB_REELS_ENABLED    — 'true' のときだけ Facebook ページにも投稿（weekly-reel / edu-series 共通）
 #   THREADS_WEEKLY_ENABLED — 'true' のときだけ週次リールを Threads にも投稿（2026-12-01 から既定オフ: 9本連投が Threads では逆効果のため。edu-series は THREADS_ENABLED）
 #   THREADS_WEEKLY_TEXT_ENABLED — 'true' のときだけ、同じ内容を Threads に地点ごとのテキストで出す（threads-text-1〜3。既定オフ）
@@ -26,22 +26,30 @@ name: weekly-reel
 # ジョブ構成: build（動画生成）→ hold（18:00 まで待つ前半）→ publish（残りを待って 18:00 から投稿）。
 #   GitHub の定期実行は数時間遅れることがあるため（10/8 は7時間、10/15 は5時間）、朝から何度も起動して
 #   早めに動画を作っておく。1ジョブは最長6時間なので、18:00 までの待ちを hold と publish に分けている。
+#   2026-12 から定期実行は wavehack-warmer が時間どおりに起動するので、13:17 / 15:17 / 17:47 の3回だけにした。
 #   最初の実行が 18:00 まで待っている間、後続の起動は concurrency で待機し、順番が来たら
 #   publish_reels.py --pending で「今週の未投稿ポイント」だけを対象にする（全部投稿済みなら何もせず終わる）。
 #   このため途中で失敗しても、次の起動が残りだけを作り直して投稿する（Gemini の枠も残りの分しか使わない）。
 # ---------------------------------------------------------------------------
 
 on:
-  schedule:
-    # 木曜 JST 09:17 / 11:17 / 13:17 / 15:17 / 17:47。毎時0分は混雑して遅れやすいのでずらす。
-    # 17:47 の回は Gemini 無料枠のリセット（JST 16:00）後なので、それまでの回で枠を使い切っても音声を作れる。
-    - cron: '17 0 * * 4'
-    - cron: '17 2 * * 4'
-    - cron: '17 4 * * 4'
-    - cron: '17 6 * * 4'
-    - cron: '47 8 * * 4'
+  # 定期実行は Cloudflare Worker wavehack-warmer が木曜 JST 13:17 / 15:17 / 17:47 に workflow_dispatch（trigger=schedule）で起動する
+  # （GitHub の schedule が抜けたり数時間遅れたりするため。2026-12 切り替え。時間どおりに動くので朝の 09:17 / 11:17 は外した）。予定表は warmer の src/dispatch_schedule.ts
+  # 17:47 の回は Gemini 無料枠のリセット（JST 16:00）後なので、それまでの回で枠を使い切っても音声を作れる。
+  # schedule:
+  #   # 木曜 JST 09:17 / 11:17 / 13:17 / 15:17 / 17:47。毎時0分は混雑して遅れやすいのでずらす。
+  #   - cron: '17 0 * * 4'
+  #   - cron: '17 2 * * 4'
+  #   - cron: '17 4 * * 4'
+  #   - cron: '17 6 * * 4'
+  #   - cron: '47 8 * * 4'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       dry_run:
         description: '投稿せず動画とキャプションだけ作る（artifact で確認）'
         type: boolean
@@ -69,13 +77,15 @@ permissions:
 
 env:
   # 手動実行で dry_run / silent のときは投稿しない（schedule では inputs が空なので投稿する）
-  PUBLISH: ${{ !inputs.dry_run && !inputs.silent }}
+  # trigger=schedule の dispatch は schedule と同じ扱い（dry_run の既定値 true は使わない）
+  PUBLISH: ${{ inputs.trigger == 'schedule' || (!inputs.dry_run && !inputs.silent) }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    if: github.event_name == 'workflow_dispatch' || vars.WEEKLY_REEL_ENABLED == 'true'
+    # trigger=schedule の dispatch は schedule と同じ扱い（停止スイッチを見る）
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.WEEKLY_REEL_ENABLED == 'true'
     outputs:
       pending: ${{ steps.pending.outputs.names }}
       saturday: ${{ steps.pending.outputs.saturday }}
@@ -171,7 +181,7 @@ jobs:
   hold:
     # 朝に起動した場合、18:00 まで最大 5時間40分 ここで待つ（残りは publish ジョブで待つ）
     needs: build
-    if: needs.build.outputs.pending != '' && !inputs.dry_run && !inputs.silent
+    if: needs.build.outputs.pending != '' && (inputs.trigger == 'schedule' || (!inputs.dry_run && !inputs.silent))
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -181,7 +191,7 @@ jobs:
 
   publish:
     needs: [build, hold]
-    if: needs.build.outputs.pending != '' && !inputs.dry_run && !inputs.silent
+    if: needs.build.outputs.pending != '' && (inputs.trigger == 'schedule' || (!inputs.dry_run && !inputs.silent))
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
@@ -239,7 +249,8 @@ jobs:
   # ---------------------------------------------------------------- Threads テキスト（地点ごと9本）
   threads-text-1:
     # schedule は Variable が true のときだけ。手動実行は dry_run の本文確認（投稿は Variable が true かつ points 空のときだけ）
-    if: (github.event_name == 'schedule' && vars.THREADS_WEEKLY_TEXT_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && (inputs.dry_run || inputs.silent || inputs.points == ''))
+    # trigger=schedule の dispatch は schedule と同じ扱い
+    if: ((github.event_name == 'schedule' || inputs.trigger == 'schedule') && vars.THREADS_WEEKLY_TEXT_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && (inputs.dry_run || inputs.silent || inputs.points == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 350
     outputs:

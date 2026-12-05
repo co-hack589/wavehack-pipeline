@@ -16,25 +16,33 @@ name: edu-series
 #          SLACK_BOT_TOKEN（失敗通知と共通。予告の動画を Slack のスレッドに直接上げる。files:write が要る）
 #          FB_PAGE_TOKEN（任意。Facebook ページ「Wave Hack」にも同じリールを出す）
 #          THREADS_ACCESS_TOKEN（任意。Threads @wavehack_jp にも同じ動画を出す）
-# Variables: EDU_SERIES_ENABLED — 'true' のときだけ schedule 実行で投稿（停止スイッチ）
+# Variables: EDU_SERIES_ENABLED — 'true' のときだけ定期実行（schedule・warmer の trigger=schedule）で投稿（停止スイッチ）
 #            FB_REELS_ENABLED — 'true' のときだけ Facebook ページにも投稿（weekly-reel と共通）
 #            THREADS_ENABLED — 'true' のときだけ Threads にも投稿（weekly-reel と共通）
 #            EDU_PREVIEW_MODE — 予告の動画 URL。run（既定: この実行のページ＝artifact）/ r2（/api/social が mp4 に対応してから）
-# GitHub の定期実行は数時間遅れることがあるため（10/18 は約4時間）、朝 9:17 から起動して早めに動画を作っておく。
+# GitHub の定期実行は数時間遅れることがあるため（10/18 は約4時間）、朝 9:17 から起動して早めに動画を作っていた。
+#   2026-12 から定期実行は wavehack-warmer が時間どおりに起動するので、13:17 / 15:17 / 16:47 の3回だけにした。
 #   ジョブ構成: build（動画生成）→ hold（18:00 まで待つ前半）→ publish（残りを待って投稿）。1ジョブは最長6時間のため分割。
 #   後続の起動は concurrency で待機し、順番が来た時点で今日投稿済みなら何もせず終わる。
 # ---------------------------------------------------------------------------
 
 on:
-  schedule:
-    # JST 09:17 / 11:17 / 13:17 / 15:17 / 16:47（日〜水・金・土）。UTC でも同じ曜日
-    - cron: '17 0 * * 0,1,2,3,5,6'
-    - cron: '17 2 * * 0,1,2,3,5,6'
-    - cron: '17 4 * * 0,1,2,3,5,6'
-    - cron: '17 6 * * 0,1,2,3,5,6'
-    - cron: '47 7 * * 0,1,2,3,5,6'
+  # 定期実行は Cloudflare Worker wavehack-warmer が JST 13:17 / 15:17 / 16:47（日〜水・金・土）に workflow_dispatch（trigger=schedule）で起動する
+  # （GitHub の schedule が抜けたり数時間遅れたりするため。2026-12 切り替え。時間どおりに動くので朝の 09:17 / 11:17 は外した）。予定表は warmer の src/dispatch_schedule.ts
+  # schedule:
+  #   # JST 09:17 / 11:17 / 13:17 / 15:17 / 16:47（日〜水・金・土）。UTC でも同じ曜日
+  #   - cron: '17 0 * * 0,1,2,3,5,6'
+  #   - cron: '17 2 * * 0,1,2,3,5,6'
+  #   - cron: '17 4 * * 0,1,2,3,5,6'
+  #   - cron: '17 6 * * 0,1,2,3,5,6'
+  #   - cron: '47 7 * * 0,1,2,3,5,6'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       dry_run:
         description: '投稿せず動画とキャプションだけ作る（artifact で確認）'
         type: boolean
@@ -60,7 +68,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    if: github.event_name == 'workflow_dispatch' || vars.EDU_SERIES_ENABLED == 'true'
+    # trigger=schedule の dispatch は schedule と同じ扱い（停止スイッチを見る・dry_run の既定値 true は使わない）
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.EDU_SERIES_ENABLED == 'true'
     outputs:
       id: ${{ steps.pick.outputs.id }}
       ep: ${{ steps.pick.outputs.ep }}
@@ -83,7 +92,7 @@ jobs:
         id: pick
         env:
           IDEA_ID: ${{ inputs.idea_id }}
-          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+          DRY: ${{ inputs.trigger != 'schedule' && inputs.dry_run && '--dry-run' || '' }}
         run: |
           # 遅れた起動が木曜（週末の波予想の日）にずれ込んだら休む
           if [ -z "$IDEA_ID" ] && [ "$(TZ=Asia/Tokyo date +%u)" = 4 ]; then echo "木曜は休み"; exit 0; fi
@@ -135,7 +144,7 @@ jobs:
 
       - name: Preview (API が Slack に予告を出す)
         id: preview
-        if: steps.pick.outputs.ep != '' && !inputs.dry_run
+        if: steps.pick.outputs.ep != '' && (inputs.trigger == 'schedule' || !inputs.dry_run)
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -150,7 +159,7 @@ jobs:
   hold:
     # 朝に起動した場合、18:00 まで最大 5時間40分 ここで待つ（残りは publish ジョブで待つ）
     needs: build
-    if: needs.build.outputs.previewed == 'true' && !inputs.dry_run
+    if: needs.build.outputs.previewed == 'true' && (inputs.trigger == 'schedule' || !inputs.dry_run)
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -160,7 +169,7 @@ jobs:
 
   publish:
     needs: [build, hold]
-    if: needs.build.outputs.previewed == 'true' && !inputs.dry_run
+    if: needs.build.outputs.previewed == 'true' && (inputs.trigger == 'schedule' || !inputs.dry_run)
     runs-on: ubuntu-latest
     timeout-minutes: 350
     permissions:

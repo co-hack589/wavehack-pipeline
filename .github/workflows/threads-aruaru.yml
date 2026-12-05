@@ -2,19 +2,26 @@
 #
 # 本文は人が書いて social/manual/aruaru-*.json に置き、social-ideas.yml の from_file で wavehack-api に送る（kind=aruaru）。
 # Slack #wave-hack-instagram の承認カードで［許可］したものだけを、許可の古い順に出す。出したら API に投稿済みを記録する。
-# 起動: GitHub の schedule は遅れることがあるので 6:47 / 7:47 / 8:47 JST の3回。7:30 より前なら 7:30 まで待つ。
+# 起動: 6:47 / 7:47 / 8:47 JST の3回（予備を含む）。7:30 より前なら 7:30 まで待つ。
+#   2026-12 から GitHub の schedule ではなく Cloudflare Worker wavehack-warmer が workflow_dispatch（trigger=schedule）で起動する
+#   （schedule が抜けたり遅れたりするため）。予定表は warmer の src/dispatch_schedule.ts
 #   今日（JST）すでに出していれば何もしない。10:00 を過ぎたら出さない。許可済みが無ければ何もしない。
 #   投稿後に許可済みが残り1本以下になったら Slack に「在庫が少ない」と知らせる。
 # 停止スイッチ: Variable THREADS_ARUARU_ENABLED == 'true' のときだけ投稿（既定オフ）。
 # 手動: dry_run（既定 true）は次に出す本文と在庫をログと Summary に出すだけ（API の状態は変えない）。
 name: threads-aruaru
 on:
-  schedule:
-    - cron: '47 21 * * *'  # 6:47 JST（毎日。UTC では前日の 21:47）
-    - cron: '47 22 * * *'  # 7:47 JST（予備）
-    - cron: '47 23 * * *'  # 8:47 JST（予備・最後）
+  # schedule:
+  #   - cron: '47 21 * * *'  # 6:47 JST（毎日。UTC では前日の 21:47）
+  #   - cron: '47 22 * * *'  # 7:47 JST（予備）
+  #   - cron: '47 23 * * *'  # 8:47 JST（予備・最後）
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       dry_run:
         description: '投稿せず、次に出す本文と在庫を表示するだけ'
         type: boolean
@@ -42,7 +49,8 @@ jobs:
 
       - name: Post (or dry run)
         env:
-          DRY: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
+          # trigger=schedule の dispatch は schedule と同じ扱い（dry_run の既定値 true は使わない）
+          DRY: ${{ (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run) && '--dry-run' || '' }}
         run: python3 social/aruaru.py $DRY
 
   notify-failure:

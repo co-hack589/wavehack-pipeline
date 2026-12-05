@@ -2,15 +2,22 @@ name: promo-posts
 
 # 紹介リール（promo/schedule.json）を指定日の 12:00 JST に投稿する。動画は R2 wavehack-data/promo-src/。
 # 18:00 の教育シリーズと重ならないよう 17:00 を過ぎたらその日は見送る（手動起動は 23:59 まで投稿する）。全件投稿後は毎日何もせず終わる。
+# 定期実行は 2026-12 から Cloudflare Worker wavehack-warmer が JST 07:17 / 09:17 / 11:17 に workflow_dispatch（trigger=schedule）で起動する
+# （GitHub の schedule が抜けたり遅れたりするため）。trigger=schedule は schedule と同じ扱い（17:00 で見送る）。予定表は warmer の src/dispatch_schedule.ts
 
 on:
-  schedule:
-    # GitHub の定期実行は数時間遅れる（10/18 は 09:17 の起動が 13:34）ので早朝から起動して 12:00 まで待つ
-    - cron: '17 22 * * *'  # JST 07:17
-    - cron: '17 0 * * *'   # 予備 09:17
-    - cron: '17 2 * * *'   # 予備 11:17
+  # schedule:
+  #   # GitHub の定期実行は数時間遅れる（10/18 は 09:17 の起動が 13:34）ので早朝から起動して 12:00 まで待つ
+  #   - cron: '17 22 * * *'  # JST 07:17
+  #   - cron: '17 0 * * *'   # 予備 09:17
+  #   - cron: '17 2 * * *'   # 予備 11:17
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
       at:
         description: "投稿時刻 HH:MM（JST）。過ぎていればすぐ投稿"
         required: false
@@ -52,7 +59,7 @@ jobs:
       - name: Wait until 12:00 JST
         id: wait
         if: steps.pick.outputs.video != ''
-        run: python3 reel/wait_slot.py --date "$(TZ=Asia/Tokyo date +%F)" --at "${{ inputs.at || '12:00' }}" --last "${{ github.event_name == 'workflow_dispatch' && '23:59' || '17:00' }}"
+        run: python3 reel/wait_slot.py --date "$(TZ=Asia/Tokyo date +%F)" --at "${{ inputs.at || '12:00' }}" --last "${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && '23:59' || '17:00' }}"
 
       - name: Publish
         if: steps.wait.outputs.publish == 'true'

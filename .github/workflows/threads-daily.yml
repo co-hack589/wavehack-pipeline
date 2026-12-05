@@ -2,19 +2,29 @@
 #
 # データ: R2 wavehack-data/dashboard.json。daily-update の夜の回（実際の完了は JST 01:00〜04:00 ごろ）が
 #   前日 15時/21時 JST 発表回の予報を入れる。それより古い（夜の回が止まった）ときは出さない。
-# 起動: GitHub の schedule は遅れることがあるので 5:17 / 6:17 / 7:17 JST の3回。
+# 起動: 5:17 / 6:17 / 7:17 JST の3回（予備を含む）。2026-12 から GitHub の schedule ではなく Cloudflare Worker wavehack-warmer が
+#   workflow_dispatch（trigger=schedule）で起動する（schedule が抜けたり遅れたりするため）。予定表は warmer の src/dispatch_schedule.ts
 #   6:00 より前に動いたら 6:00 まで待ってから出す。今日の分が出ていれば何もしない。10:00 を過ぎたら出さない。
-#   データが古ければ 5:17・6:17 は次を待ち、7:17 の回だけ Slack に知らせる。
-# 停止スイッチ: Variable THREADS_DAILY_ENABLED == 'true' のときだけ投稿（既定オフ）。
+#   データが古ければ 5:17・6:17 は次を待ち、7:17 の回だけ Slack に知らせる（warmer は 7:17 の回だけ last_try=true を渡す）。
+# 停止スイッチ: Variable THREADS_DAILY_ENABLED == 'true' のときだけ投稿（既定オフ）。定期実行（trigger=schedule）でも手動でも同じ。
 # 手動: dry_run（既定 true）は本文を作ってログ・Summary・artifact に出すだけ（sample_days 日分）。
 name: threads-daily
 on:
-  schedule:
-    - cron: '17 20 * * *'  # 05:17 JST
-    - cron: '17 21 * * *'  # 06:17 JST（予備）
-    - cron: '17 22 * * *'  # 07:17 JST（予備・最後）
+  # schedule:
+  #   - cron: '17 20 * * *'  # 05:17 JST
+  #   - cron: '17 21 * * *'  # 06:17 JST（予備）
+  #   - cron: '17 22 * * *'  # 07:17 JST（予備・最後）
   workflow_dispatch:
     inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
+      last_try:
+        description: '最後の起動として扱う（データが古ければ Slack に知らせる。warmer が 7:17 の回に付ける）'
+        type: boolean
+        default: false
       dry_run:
         description: '投稿せず本文だけ作る'
         type: boolean
@@ -57,8 +67,10 @@ jobs:
 
       - name: Post (or dry run)
         env:
-          DRY: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '--dry-run' || '' }}
-          LAST: ${{ github.event.schedule == '17 22 * * *' && '--last-try' || '' }}
+          # trigger=schedule の dispatch は schedule と同じ扱い（dry_run の既定値 true は使わない）
+          DRY: ${{ (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run) && '--dry-run' || '' }}
+          # 最後の回（JST 7:17）: warmer が last_try=true を渡す。github.event.schedule は schedule を戻したとき用
+          LAST: ${{ ((github.event_name == 'workflow_dispatch' && inputs.last_try) || github.event.schedule == '17 22 * * *') && '--last-try' || '' }}
           DATE: ${{ inputs.date }}
           SAMPLE_DAYS: ${{ inputs.sample_days }}
         run: |
@@ -66,7 +78,7 @@ jobs:
             ${DATE:+--date "$DATE"} --sample-days "${SAMPLE_DAYS:-1}" --out work/threads_daily.txt
 
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run }}
         with:
           name: threads-daily-dry-run
           path: work/threads_daily.txt
