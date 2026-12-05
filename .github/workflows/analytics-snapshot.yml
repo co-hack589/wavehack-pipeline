@@ -12,6 +12,12 @@ name: analytics-snapshot
 #
 # Secrets: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（ほかのワークフローと共通）/ SLACK_BOT_TOKEN（失敗通知）
 # Variables: ANALYTICS_ACTIONS_ENABLED — 'true' のときだけ定期実行（schedule・warmer の trigger=schedule）で動く（停止スイッチ。未設定＝止まっている）
+# Meta 広告（meta-ads ジョブ）: Marketing API の Insights を読み、key "meta_ads" で送る。
+#   中身は src/wavehack_pipeline/meta_ads_snapshot.py と scripts/meta_ads_snapshot.py。
+#   Secrets: META_ADS_ACCESS_TOKEN（システムユーザーのトークン、ads_read のみ）/ META_AD_ACCOUNT_ID（数字。act_ 付きでも可）
+#   Variables（任意）: META_ADS_SINCE（広告開始日。既定 2026-12-08）・META_ADS_API_VERSION（既定 v27.0）
+#   2 つの Secrets のどちらかが無いときは「未設定」と出して成功で終わる（API・画面は「Meta 広告は未設定です」）。
+#   GA4・GSC の collect とは別ジョブなので、片方が落ちてももう片方は送る。
 # 公開リポジトリなので、数字はログに出さない（送ったキーと件数だけ）。
 # 1 回 1 分弱 × 8 回/日 ≒ 月 240 分以下（公開リポジトリは Actions の分数が無料）。
 # ---------------------------------------------------------------------------
@@ -81,8 +87,37 @@ jobs:
             python3 scripts/analytics_snapshot.py --post
           fi
 
+  meta-ads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # collect と同じ条件（停止スイッチ ANALYTICS_ACTIONS_ENABLED）
+    if: (github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule') || vars.ANALYTICS_ACTIONS_ENABLED == 'true'
+    permissions:
+      contents: read
+    steps:
+      # v4.2.2（タグではなくコミットで固定）
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Collect and send Meta ads
+        env:
+          META_ADS_ACCESS_TOKEN: ${{ secrets.META_ADS_ACCESS_TOKEN }}
+          META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
+          META_ADS_SINCE: ${{ vars.META_ADS_SINCE }}
+          META_ADS_API_VERSION: ${{ vars.META_ADS_API_VERSION }}
+          WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
+          WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.trigger != 'schedule' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 scripts/meta_ads_snapshot.py
+          else
+            python3 scripts/meta_ads_snapshot.py --post
+          fi
+
   notify-failure:
-    needs: [collect]
+    needs: [collect, meta-ads]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -94,4 +129,4 @@ jobs:
       - uses: ./.github/actions/slack-alert
         with:
           token: ${{ secrets.SLACK_BOT_TOKEN }}
-          text: "運営ダッシュボードの GA4・Search Console の集計 (analytics-snapshot) が失敗しました"
+          text: "運営ダッシュボードの GA4・Search Console・Meta 広告の集計 (analytics-snapshot) が失敗しました"
