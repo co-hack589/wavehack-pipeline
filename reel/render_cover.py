@@ -34,6 +34,7 @@ def main() -> int:
                 continue
             bg = BG.get(P["group"])
             cover = {"point": P, "period": data["period"],
+                     "mode": data.get("mode", "weekend"), "keys": data.get("keys", ["sat", "sun"]), "dayJ": data.get("dayJ", {}),
                      "bg": (HERE / "assets" / "bg" / f"{bg}.jpg").as_uri() if bg else None}
             page.add_init_script(f"window.__COVER__ = {json.dumps(cover, ensure_ascii=False)};")
             page.goto(TEMPLATE.as_uri())

@@ -160,7 +160,7 @@ def ideas_prompt(n: int, episodes: list[dict], past: list[str], d: dt.date) -> s
             "確認済みの事実:\n" + facts_library(episodes)[:8000])
     return f"""あなたは Instagram リール「Wave Hack｜波予報の読み方」第2弾のネタ出し担当です。
 立場: {STANCE}
-今日は {d.isoformat()}。投稿はこの先1〜4週間（木曜以外の18時に1日1本、運営者が許可した回だけ）。
+今日は {d.isoformat()}。投稿はこの先1〜4週間（月曜・木曜以外の18時に1日1本、運営者が許可した回だけ）。
 季節: {season(d)}。この時期に役立つ題材を半分以上にする。
 
 方向:

@@ -1,7 +1,7 @@
 name: edu-series
 
 # ---------------------------------------------------------------------------
-# 教育シリーズ「波予報の読み方」を、木曜以外の 18:00 JST に1日1本までリールで投稿する。
+# 教育シリーズ「波予報の読み方」を、月曜・木曜以外の 18:00 JST に1日1本までリールで投稿する。
 # 第1弾（edu/episodes/ep01〜10.json）は 10/31 に完了。第2弾（#11〜）は運営者が Slack で許可した台本だけを出す:
 #   publish_edu.py --next で wavehack-api の GET /social/ideas/next?kind=edu から次の回を取る（今日すでに投稿済み・
 #   許可済みの台本が無ければ何もしない。前日に予告したまま見送った回があればそちらが先）→ edu/out/epNN.json
@@ -9,7 +9,8 @@ name: edu-series
 #   → POST /social/ideas/:id/preview（動画の URL と予定時刻。API が Slack に予告を出し、運営者は止められる）
 #   → 18:00 まで待つ → 直前に GET /social/ideas/:id で状態を確かめ、preview のときだけ投稿 → POST /posted（失敗は /failed）
 #   → 続けてその回の要点をストーリーズに1枚（reel/render_story.py --edu、画像は R2 social/ 経由で公開）
-# 木曜は週末の波予想リール（weekly-reel.yml）の日なので休み。
+# 木曜は週末の波予想リール（weekly-reel.yml）、月曜は平日の波予想リール（weekday-reel.yml）の日なので休み。
+# 休んだ日の回は飛ばさず、次に投稿する日にそのままずれる（次の回は API の許可順で決まるため）。
 #
 # Secrets: GEMINI_API_KEY / IG_USER_ID / IG_ACCESS_TOKEN / CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN（weekly-reel と共通）
 #          WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（morning-notifications と共通）
@@ -27,7 +28,7 @@ name: edu-series
 # ---------------------------------------------------------------------------
 
 on:
-  # 定期実行は Cloudflare Worker wavehack-warmer が JST 13:17 / 15:17 / 16:47（日〜水・金・土）に workflow_dispatch（trigger=schedule）で起動する
+  # 定期実行は Cloudflare Worker wavehack-warmer が JST 13:17 / 15:17 / 16:47（火・水・金・土・日。2026-12 から月曜も休み）に workflow_dispatch（trigger=schedule）で起動する
   # （GitHub の schedule が抜けたり数時間遅れたりするため。2026-12 切り替え。時間どおりに動くので朝の 09:17 / 11:17 は外した）。予定表は warmer の src/dispatch_schedule.ts
   # schedule:
   #   # JST 09:17 / 11:17 / 13:17 / 15:17 / 16:47（日〜水・金・土）。UTC でも同じ曜日
@@ -94,8 +95,13 @@ jobs:
           IDEA_ID: ${{ inputs.idea_id }}
           DRY: ${{ inputs.trigger != 'schedule' && inputs.dry_run && '--dry-run' || '' }}
         run: |
-          # 遅れた起動が木曜（週末の波予想の日）にずれ込んだら休む
-          if [ -z "$IDEA_ID" ] && [ "$(TZ=Asia/Tokyo date +%u)" = 4 ]; then echo "木曜は休み"; exit 0; fi
+          # 月曜（平日の波予想の日）・木曜（週末の波予想の日）は休む。遅れた起動がずれ込んだときも同じ
+          if [ -z "$IDEA_ID" ]; then
+            case "$(TZ=Asia/Tokyo date +%u)" in
+              1) echo "月曜は休み（平日の波予想リールの日）"; exit 0 ;;
+              4) echo "木曜は休み（週末の波予想リールの日）"; exit 0 ;;
+            esac
+          fi
           echo "date=$(TZ=Asia/Tokyo date +%F)" >> "$GITHUB_OUTPUT"
           # 次の回を API から取り edu/out/epNN.json を書く（id / ep / name を GITHUB_OUTPUT へ）。無ければ ep は空
           python3 edu/publish_edu.py --next ${IDEA_ID:+--idea-id "$IDEA_ID"} $DRY

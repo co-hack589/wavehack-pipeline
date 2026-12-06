@@ -31,32 +31,78 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "social"))
 import fb_reels  # noqa: E402
+import reel_mode as RM  # noqa: E402
 import threads_posts  # noqa: E402
 from narration_scenes import size_words, surf_m  # noqa: E402
+from tide_info import TIDE_NOTE, tide_line  # noqa: E402
 
-DAYJ = {"sat": "土", "sun": "日"}
+DAYJ = RM.DAYJ
 AREA_TAGS = {"千葉北": "千葉サーフィン", "湘南": "湘南サーフィン", "伊豆・伊東": "伊豆サーフィン", "静岡・浜松": "静岡サーフィン",
              "伊良湖": "伊良湖サーフィン", "伊勢・志摩": "伊勢サーフィン", "和歌山": "和歌山サーフィン", "四国": "徳島サーフィン",
              "宮崎": "宮崎サーフィン"}
 
 
+def _size(s: dict) -> str:
+    return f"{size_words(s['h'], s.get('per')).replace('くらい', '')}（約{surf_m(s['h'], s.get('per')):.1f}m）"
+
+
+def _tide_lines(data: dict, P: dict) -> list[str]:
+    """日ごとの潮回りと満潮・干潮（1日1行）。潮位が無い地点でも潮回りは出す。"""
+    if not P.get("tides"):
+        return []
+    return ["潮回り・満潮・干潮"] + [f"{DAYJ[k]}　{tide_line(P['tides'][k])}" for k in RM.keys(data) if k in P["tides"]]
+
+
+def head_line(data: dict, P: dict) -> str:
+    """キャプションの1行目。投稿済みの判定に使うので、週末版と平日版で必ず違う形にする。"""
+    if RM.mode_of(data) == RM.WEEKDAY:
+        ks = RM.keys(data)
+        return f"🌊 今週の平日の{P['group']}エリア｜{P['name']}（{data['period']} {DAYJ[ks[0]]}〜{DAYJ[ks[-1]]}）"
+    return f"🌊 今週末の{P['group']}エリア｜{P['name']}（{data['period']}）"
+
+
 def caption(data: dict, P: dict) -> str:
-    key, s = max(((k, x) for k in ("sat", "sun") for x in P["days"][k]), key=lambda kx: kx[1]["score"])
+    key, s = RM.best_of(data, P)
     good = sum(1 for m in P["members"] if (m[key] or 0) >= 55)
-    lines = [
-        f"🌊 今週末の{P['group']}エリア｜{P['name']}（{data['period']}）",
-        "",
-        f"ベスト: {DAYJ[key]}曜 {s['t']}〜／{size_words(s['h'], s.get('per')).replace('くらい', '')}（約{surf_m(s['h'], s.get('per')):.1f}m）／SCORE {s['score']}",
-        f"うねり: {s['swell']}から 周期{round(s['per'])}秒　風: {s['wind']} {s['wms']:.0f}m/s",
-        (f"{P['group']}エリアは{len(P['members'])}地点中{good}地点がおすすめ（{DAYJ[key]}曜・日中平均SCORE55以上）" if good
-         else f"{P['group']}エリアは全体的に穏やかなコンディション（日中平均SCORE55以上の地点なし）"),
+    area = (f"{P['group']}エリアは{len(P['members'])}地点中{good}地点がおすすめ（{DAYJ[key]}曜・日中平均SCORE55以上）" if good
+            else f"{P['group']}エリアは全体的に穏やかなコンディション（日中平均SCORE55以上の地点なし）")
+    tide = _tide_lines(data, P)
+    if RM.mode_of(data) == RM.WEEKDAY:
+        days = []
+        for k in RM.keys(data):
+            x = P["picks"][k]
+            ref = "（参考値）" if P.get("ref", {}).get(k) else ""
+            days.append(f"{DAYJ[k]}　{'朝' if x.get('morning') else ''}{int(x['t'][:2])}時〜　{_size(x)}　SCORE {x['score']}{ref}")
+        lines = [
+            head_line(data, P),
+            "",
+            "各日のおすすめ時間（朝に入れる時間を優先）",
+            *days,
+            "",
+            f"ベスト: {DAYJ[key]}曜 {s['t']}〜／うねり {s['swell']}から 周期{round(s['per'])}秒　風: {s['wind']} {s['wms']:.0f}m/s",
+            area,
+        ]
+        tags = ["#波情報", "#波予報", "#平日サーフィン", "#朝サーフィン"]
+    else:
+        lines = [
+            head_line(data, P),
+            "",
+            f"ベスト: {DAYJ[key]}曜 {s['t']}〜／{_size(s)}／SCORE {s['score']}",
+            f"うねり: {s['swell']}から 周期{round(s['per'])}秒　風: {s['wind']} {s['wms']:.0f}m/s",
+            area,
+        ]
+        tags = ["#波情報", "#波予報", "#週末サーフィン"]
+    if tide:
+        lines += ["", *tide]
+    lines += [
         "",
         "直前の最新予報・潮回り・7日間予報はプロフィールのリンク（wavehack.surf）から。",
         "※ NOAA GFS / 気象庁データをもとにした自動生成の予報です。",
-        "",
-        " ".join(["#波情報", "#波予報", "#週末サーフィン", f"#{P['name'].replace('・', '')}", f"#{AREA_TAGS.get(P['group'], 'サーフィン')}",
-                  "#サーフィン", "#surf", "#surfjapan", "#wavehack"]),
     ]
+    if tide:
+        lines.append(TIDE_NOTE)
+    lines += ["", " ".join(tags + [f"#{P['name'].replace('・', '')}", f"#{AREA_TAGS.get(P['group'], 'サーフィン')}",
+                                   "#サーフィン", "#surf", "#surfjapan", "#wavehack"])]
     return "\n".join(lines)
 
 
@@ -132,8 +178,10 @@ def upload_social(image: Path, key: str) -> str:
     return f"{COVER_BASE_URL}/{key}"
 
 
-def upload_cover(cover: Path, saturday: str, index: int) -> str:
-    return upload_social(cover, f"cover-{saturday}-{index}.jpg")
+def upload_cover(cover: Path, data: dict, index: int) -> str:
+    # 週末版は従来どおり cover-<土曜>-<n>.jpg。平日版は cover-wd-<火曜>-<n>.jpg
+    prefix = "cover-wd" if RM.mode_of(data) == RM.WEEKDAY else "cover"
+    return upload_social(cover, f"{prefix}-{RM.anchor(data)}-{index}.jpg")
 
 
 def publish_story(image: Path, key: str) -> str:
@@ -151,14 +199,11 @@ def publish_story(image: Path, key: str) -> str:
 
 
 def _thursday_19(data: dict) -> float | None:
-    """その週の木曜 18:00 JST（UNIX 秒）。reel_data の saturday（YYYY-MM-DD）から2日前。"""
-    import datetime as _dt
+    """投稿開始（UNIX 秒）。週末版はその週の木曜 18:00 JST、平日版は月曜 18:00 JST（reel_mode.post_window）。"""
     try:
-        sat = _dt.date.fromisoformat(str(data.get("saturday")))
-    except ValueError:
+        return RM.window_of(data)[0].timestamp()
+    except (KeyError, ValueError):
         return None
-    thu = _dt.datetime.combine(sat - _dt.timedelta(days=2), _dt.time(18, 0), _dt.timezone(_dt.timedelta(hours=9)))
-    return thu.timestamp()
 
 
 def main() -> int:
@@ -177,7 +222,7 @@ def main() -> int:
     if a.pending:
         posted = {c.split("\n", 1)[0] for c in IG().recent_captions()}
         print(" ".join(P["name"] for P in data["points"]
-                       if (not a.names or P["name"] in a.names) and caption(data, P).split("\n", 1)[0] not in posted))
+                       if (not a.names or P["name"] in a.names) and head_line(data, P) not in posted))
         return 0
     if not a.video_dir:
         ap.error("--video-dir が必要です")
@@ -192,7 +237,7 @@ def main() -> int:
         targets = [P for P in targets if P["name"] not in skipped]
     failed = []
     # 11/19 運営者の指示: 予定（木曜19:00から15分おき）より遅れている日は待たず、できたものからまとめて出す。
-    # 各地点の予定時刻（18:00 + i×間隔）まで待つだけにする。予定どおりの日はこれまでと同じ15分おき
+    # 各地点の予定時刻（18:00 + i×間隔）まで待つだけにする。予定どおりの日はこれまでと同じ15分おき（平日版は月曜18:00から）
     t19 = _thursday_19(data)
     for i, P in enumerate(targets):
         if i and not a.dry_run:
@@ -209,7 +254,7 @@ def main() -> int:
         cover_url = None
         if cover and cover.exists():
             try:
-                cover_url = upload_cover(cover, data["saturday"], data["points"].index(P))
+                cover_url = upload_cover(cover, data, data["points"].index(P))
             except subprocess.CalledProcessError as e:  # カバーが無くても投稿自体は続ける
                 print(P["name"], "カバーのアップロード失敗:", (e.stderr or b"").decode(errors="replace")[-200:], flush=True)
         media_id = None
@@ -233,7 +278,7 @@ def main() -> int:
         th_id = threads_posts.crosspost(a.video_dir / f"{P['name']}.mp4", text)  # 同上
         if a.log:
             with a.log.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"name": P["name"], "media_id": media_id, "fb_video_id": fb_id, "threads_id": th_id, "saturday": data["saturday"],
+                f.write(json.dumps({"name": P["name"], "media_id": media_id, "fb_video_id": fb_id, "threads_id": th_id, "saturday": data.get("saturday"), "mode": RM.mode_of(data), "anchor": RM.anchor(data),
                                     "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}, ensure_ascii=False) + "\n")
     if failed:
         print("投稿できなかったポイント:", " ".join(failed), flush=True)

@@ -6,8 +6,9 @@ from __future__ import annotations
 import json, math, os, shutil, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from narration import backend, cloud_available, speak, speak_cloud, speak_local  # noqa: E402
+import reel_mode as RM  # noqa: E402
 
-DAYJ = {"sat": "土曜", "sun": "日曜"}
+DAYJ = {k: v + "曜" for k, v in RM.DAYJ.items()}
 
 def jtime(t: str) -> str:
     h = int(t[:2])
@@ -36,7 +37,27 @@ def size_words(m: float, per: float | None = None) -> str:
     if cm < 170: return "肩から頭くらい"
     return "頭オーバー"
 
+def lines_weekday(P: dict) -> list[str]:
+    """月曜の平日版（火〜金）。シーン1=4日の一覧、2=いちばん良い日の1時間ごと、3=うねりと風。
+    潮は尺が伸びるので読まない（潮回りだけシーン2で1回）。"""
+    data = {"mode": RM.WEEKDAY, "keys": list(P["days"])}
+    key, s = RM.best_of(data, P)
+    size = size_words(s["h"], s.get("per"))
+    when = f"{DAYJ[key]}の朝、{jtime(s['t'])}ごろ" if s.get("morning") else f"{DAYJ[key]}の{jtime(s['t'])}ごろ"
+    good = sum(1 for m in P["members"] if (m[key] or 0) >= 55)
+    area = P["group"].replace("・", "")
+    tide = (P.get("tides") or {}).get(key, {}).get("name")
+    return [
+        f"今週の平日の{P['name']}。いちばん良さそうなのは{when}です。",
+        f"{DAYJ[key]}は{size}のサイズ。" + (f"{area}エリアでは{len(P['members'])}地点中{good}地点がおすすめ。" if good else "")
+        + (f"潮回りは{tide}です。" if tide else ""),
+        f"うねりは{s['swell']}から、周期{round(s['per'])}秒。風は{s['wms']:.0f}メートルの{s['wind']}です。",
+    ]
+
+
 def lines(P: dict) -> list[str]:
+    if "picks" in P:  # 平日版（build_reel_data.py --mode weekday だけが picks を持つ）
+        return lines_weekday(P)
     key, s = max(((k, x) for k in ("sat", "sun") for x in P["days"][k]), key=lambda kx: kx[1]["score"])
     other = "sun" if key == "sat" else "sat"
     o = max(P["days"][other], key=lambda x: x["score"])

@@ -1,0 +1,247 @@
+name: weekday-reel
+
+# ---------------------------------------------------------------------------
+# 毎週月曜「今週の平日の波予想」リール（主要9地点、火〜金）を生成し、18:00 JST から15分おきに Instagram へ投稿する。
+# 木曜の「週末の波予想」（weekly-reel.yml）の平日版。作り方は同じスクリプトを --mode weekday で使う:
+#   R2 dashboard.json → reel/build_reel_data.py --mode weekday → reel/narration_scenes.py（Gemini TTS Aoede、枠切れ時は Cloud TTS Autonoe）
+#   → reel/render_reel.py（火〜金の一覧 → いちばん良い日の1時間ごと → うねりと風 → 誘導）→ reel/publish_reels.py
+# 月曜 18:00 に出すので対象は火〜金（月曜はほぼ終わっている）。遅れても火曜 9:00 以降は出さない（reel/reel_mode.py の post_window）。
+# 投稿済みの判定はキャプション1行目（「🌊 今週の平日の…」）。木曜版の1行目（「🌊 今週末の…」）とは重ならない。
+#
+# weekly-reel.yml に mode 入力を足さず別のワークフローにした理由:
+#   - 木曜版は本番で動いている。月曜版のための条件分岐（Threads テキストのジョブを止める・待ち時間の基準を変える等）を
+#     同じ YAML に足すと、書き間違えたときに木曜版まで止まる。別ファイルなら月曜版の不具合は月曜版だけで済む
+#   - 停止スイッチを分けられる（WEEKDAY_REEL_ENABLED）。木曜版を止めずに月曜版だけ止めたり、最初は手動で試したりできる
+#   - Threads の地点テキスト（threads-text）は木曜版だけ。月曜版には入れない
+#
+# Secrets は weekly-reel.yml と同じ。
+# Variables:
+#   WEEKDAY_REEL_ENABLED — 'true' のときだけ定期実行（warmer の trigger=schedule）で投稿（停止スイッチ。未設定なら何もしない）
+#   FB_REELS_ENABLED     — 'true' のときだけ Facebook ページにも投稿（weekly-reel / edu-series と共通）
+#   THREADS_WEEKLY_ENABLED — 'true' のときだけ Threads にも動画を出す（weekly-reel と共通。2026-12-01 から既定オフ）
+#
+# ジョブ構成は weekly-reel.yml と同じ build → hold → publish。
+# 定期実行は Cloudflare Worker wavehack-warmer が月曜 JST 13:17 / 15:17 / 17:47 に workflow_dispatch（trigger=schedule）で起動する。
+#   予定表は warmer の src/dispatch_schedule.ts。後続の起動は concurrency で待ち、publish_reels.py --pending で未投稿の地点だけを作る。
+# 月曜は教育シリーズ（edu-series.yml）を休む（18:00 が重なるため）。
+# ---------------------------------------------------------------------------
+
+on:
+  workflow_dispatch:
+    inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
+      dry_run:
+        description: '投稿せず動画とキャプションだけ作る（artifact で確認）'
+        type: boolean
+        default: true
+      post_now:
+        description: '月曜 18:00 を待たずにすぐ投稿を始める'
+        type: boolean
+        default: false
+      points:
+        description: '対象ポイント（空なら9地点すべて。例: 木崎浜 志田下）'
+        type: string
+        default: ''
+      silent:
+        description: 'ナレーションを無音で代用（Gemini の枠を使わない動作確認用。投稿はされない）'
+        type: boolean
+        default: false
+      first_day:
+        description: '対象の火曜（YYYY-MM-DD。空なら日本時間の今日から見て次の火曜。手動の確認用）'
+        type: string
+        default: ''
+
+concurrency:
+  group: weekday-reel
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write  # Workload Identity 連携で GCP のアクセストークンを得るため
+
+env:
+  # 手動実行で dry_run / silent のときは投稿しない。trigger=schedule の dispatch は dry_run の既定値 true を使わない
+  PUBLISH: ${{ inputs.trigger == 'schedule' || (!inputs.dry_run && !inputs.silent) }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # trigger=schedule の dispatch は停止スイッチを見る
+    if: inputs.trigger != 'schedule' || vars.WEEKDAY_REEL_ENABLED == 'true'
+    outputs:
+      pending: ${{ steps.pending.outputs.names }}
+      first_day: ${{ steps.pending.outputs.first_day }}
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_API_VERSION: v26.0
+      WORK: ${{ github.workspace }}/work
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Fetch production dashboard.json from R2
+        run: |
+          mkdir -p "$WORK"
+          npx -y wrangler@4 r2 object get wavehack-data/dashboard.json --remote --file "$WORK/dashboard.json"
+
+      - name: Build weekday data (Tue–Fri)
+        env:
+          FIRST_DAY: ${{ inputs.first_day }}
+        run: |
+          uv run --extra social python reel/build_reel_data.py --mode weekday \
+            --dashboard "$WORK/dashboard.json" --out "$WORK/reel_data.json" ${FIRST_DAY:+--first-day "$FIRST_DAY"}
+
+      - name: Pick points not yet posted this week
+        id: pending
+        env:
+          POINTS: ${{ inputs.points }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            names=$(python3 reel/publish_reels.py --data "$WORK/reel_data.json" --pending $POINTS)
+          elif [ -n "$POINTS" ]; then
+            names="$POINTS"
+          else
+            names=$(python3 -c 'import json,sys; print(" ".join(p["name"] for p in json.load(open(sys.argv[1]))["points"]))' "$WORK/reel_data.json")
+          fi
+          echo "対象: ${names:-なし（今週分は投稿済み）}"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          echo "first_day=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["first_day"])' "$WORK/reel_data.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Japanese fonts (web font fallback)
+        if: steps.pending.outputs.names != ''
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk >/dev/null
+
+      - name: Authenticate to Google Cloud (Text-to-Speech)
+        id: gcp
+        if: steps.pending.outputs.names != '' && !inputs.silent
+        continue-on-error: true  # 失敗したらトークンが空になり、枠切れ時の代替が無くなるだけ（Gemini では作る）
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/231882021295/locations/global/workloadIdentityPools/github/providers/wavehack-pipeline
+          service_account: reel-tts@wavehack-501114.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+
+      - name: Narration (Gemini TTS, fallback Cloud TTS Autonoe)
+        # 失敗したポイントは動画化されずスキップ。次の起動で作り直す
+        if: steps.pending.outputs.names != ''
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.gcp.outputs.access_token }}
+        run: python3 reel/narration_scenes.py --data "$WORK/reel_data.json" --out-dir "$WORK/voice" ${{ inputs.silent && '--silent' || '' }} ${{ steps.pending.outputs.names }} || true
+
+      - name: Render videos
+        if: steps.pending.outputs.names != ''
+        run: |
+          uv run --with playwright --with imageio-ffmpeg python reel/render_reel.py \
+            --data "$WORK/reel_data.json" --voice-dir "$WORK/voice" --out-dir "$WORK/videos" ${{ steps.pending.outputs.names }}
+          ls -la "$WORK/videos"
+
+      - name: Render covers
+        if: steps.pending.outputs.names != ''
+        run: uv run --with playwright python reel/render_cover.py --data "$WORK/reel_data.json" --out-dir "$WORK/covers" ${{ steps.pending.outputs.names }}
+
+      - name: Story image (9 points summary)
+        if: steps.pending.outputs.names != ''
+        run: uv run --with playwright python reel/render_story.py --week "$WORK/reel_data.json" --out "$WORK/story.jpg"
+
+      - name: Captions (dry run)
+        if: steps.pending.outputs.names != ''
+        run: python3 reel/publish_reels.py --data "$WORK/reel_data.json" --video-dir "$WORK/videos" --dry-run ${{ steps.pending.outputs.names }}
+
+      - uses: actions/upload-artifact@v4
+        if: steps.pending.outputs.names != ''
+        with:
+          name: weekday-reel-${{ github.run_id }}
+          path: |
+            work/reel_data.json
+            work/videos/
+            work/covers/
+            work/story.jpg
+          retention-days: 14
+
+  hold:
+    # 早く起動した場合、18:00 まで最大 5時間40分 ここで待つ（残りは publish ジョブで待つ）
+    needs: build
+    if: needs.build.outputs.pending != '' && (inputs.trigger == 'schedule' || (!inputs.dry_run && !inputs.silent))
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait (first half)
+        run: python3 reel/wait_until_post.py --mode weekday --first-day ${{ needs.build.outputs.first_day }} --cap 20400 ${{ inputs.post_now && '--now' || '' }}
+
+  publish:
+    needs: [build, hold]
+    if: needs.build.outputs.pending != '' && (inputs.trigger == 'schedule' || (!inputs.dry_run && !inputs.silent))
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_API_VERSION: v26.0
+      WORK: ${{ github.workspace }}/work
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: weekday-reel-${{ github.run_id }}
+          path: work
+
+      - name: Wait until Monday 18:00 JST (stop after Tuesday 09:00)
+        id: wait
+        run: python3 reel/wait_until_post.py --mode weekday --first-day ${{ needs.build.outputs.first_day }} ${{ inputs.post_now && '--now' || '' }}
+
+      - name: Publish story (first run of the week only)
+        # 未投稿が全地点＝この回の最初の投稿のときだけ。失敗してもリール投稿は続ける
+        if: steps.wait.outputs.publish == 'true'
+        continue-on-error: true
+        env:
+          PENDING: ${{ needs.build.outputs.pending }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+          sys.path.insert(0, "reel")
+          from publish_reels import publish_story
+          data = json.load(open(os.environ["WORK"] + "/reel_data.json"))
+          if len(os.environ["PENDING"].split()) < len(data["points"]):
+              print("今回はすでに投稿を始めているのでストーリーズは出さない"); raise SystemExit(0)
+          print("story", publish_story(__import__("pathlib").Path(os.environ["WORK"] + "/story.jpg"), f"story-weekday-{data['first_day']}.jpg"))
+          EOF
+
+      - name: Publish reels (月曜 18:00〜 15分おき)
+        if: steps.wait.outputs.publish == 'true'
+        env:
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          FB_REELS_ENABLED: ${{ vars.FB_REELS_ENABLED }}
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+          THREADS_ENABLED: ${{ vars.THREADS_WEEKLY_ENABLED }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+        run: |
+          python3 reel/publish_reels.py --data "$WORK/reel_data.json" --video-dir "$WORK/videos" \
+            --cover-dir "$WORK/covers" --interval-min 15 --log "$WORK/published.jsonl" ${{ needs.build.outputs.pending }}
+          cat "$WORK/published.jsonl"
+
+  notify-failure:
+    needs: [build, hold, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "Instagram 平日リール (weekday-reel) が失敗しました"

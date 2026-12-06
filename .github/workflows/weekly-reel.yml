@@ -4,6 +4,8 @@ name: weekly-reel
 # 毎週木曜「週末の波予想」リール（主要9地点）を生成し、18:00 JST から15分おきに Instagram へ投稿する。
 #   R2 dashboard.json → reel/build_reel_data.py → reel/narration_scenes.py（Gemini TTS Aoede、枠切れ時は Cloud TTS Autonoe）
 #   → reel/render_reel.py（Chrome でコマ撮り + ffmpeg）→ reel/publish_reels.py（resumable upload）
+# 2026-12 から各日の潮回りと満潮・干潮の推定時刻（reel/tide_info.py）を画面（1時間ごとのシーン）とキャプションに入れる。
+# 月曜の「今週の平日の波予想」（火〜金）は別のワークフロー weekday-reel.yml（同じスクリプトを --mode weekday で使う）。
 #
 # 必要な Secrets:
 #   CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN — daily-update と共通（R2 読み取り）

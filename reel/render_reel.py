@@ -65,7 +65,9 @@ def reel_payload(data: dict, voice_dir: Path) -> dict:
         meta = json.loads(f.read_text(encoding="utf-8"))
         narr[p["name"]] = [{"src": m["file"], "seconds": m["seconds"], "text": m["text"]} for m in meta]
     return {"points": data["points"], "narr": narr, "proj": json.loads(PROJECTION.read_text(encoding="utf-8")),
-            "dayLabel": data["dayLabel"], "period": data["period"]}
+            "dayLabel": data["dayLabel"], "period": data["period"],
+            # 平日版（月曜・火〜金）はシーン構成が変わる。古い reel_data（mode なし）は週末版
+            "mode": data.get("mode", "weekend"), "keys": data.get("keys", ["sat", "sun"]), "dayJ": data.get("dayJ", {})}
 
 
 def render(browser, payload: dict, point: str, out: Path) -> float:

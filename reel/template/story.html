@@ -49,15 +49,22 @@ if (S.mode === "edu") {
     <div class="pts">${sum.points.map((p, i) => `<div class="pt"><i>${i + 1}</i><span>${p}</span></div>`).join("")}</div>
     <div class="foot">くわしくはプロフィールのリールで${E.next ? `<span>次回 #${pad(E.no + 1)}「${E.next}」｜毎日18時更新（木曜はお休み）</span>` : (E.episode_no || E.no) > 10 ? `<span>保存して、次の海選びに</span>` : `<span>シリーズ全10回、保存して見返してね</span>`}</div>`;
 } else {
+  // 週末版（木曜）と平日版（月曜・火〜金）。平日版は各日の見せる枠（朝優先。picks）の最高
+  const WD = S.mode === "weekday", KEYS = S.keys || ["sat", "sun"];
+  const DJ = Object.assign({sat: "土", sun: "日"}, S.dayJ || {});
   const rows = S.points.map(P => {
-    const [k, s] = ["sat", "sun"].flatMap(d => P.days[d].map(x => [d, x])).reduce((a, b) => b[1].score > a[1].score ? b : a);
+    const [k, s] = WD
+      ? KEYS.map(d => [d, P.picks[d]]).reduce((a, b) => b[1].score > a[1].score ? b : a)
+      : KEYS.flatMap(d => P.days[d].map(x => [d, x])).reduce((a, b) => b[1].score > a[1].score ? b : a);
     const good = s.score >= 55, h = +s.t.slice(0, 2);
-    const when = `${k === "sat" ? "土" : "日"} ${h}時`;
+    const when = `${DJ[k]} ${WD && s.morning ? "朝" : ""}${h}時`;
     return `<div class="row${good ? " good" : ""}"><div class="nm"><b>${P.name}</b><small>${P.group}</small></div>
       <div class="bt">ベスト<b>${when}</b></div><div class="sc">${s.score}</div></div>`;
   }).join("");
-  wrap.innerHTML = `<div class="brand">WAVE HACK</div><h1 style="font-size:76px;margin-top:16px">今週末の波予想</h1>
-    <div style="display:flex;align-items:center;gap:20px"><div class="period">${S.period}</div><div style="margin-top:22px;font:700 28px/1.35 var(--jp);color:var(--muted)">各地点の土日ベスト｜<b style="color:var(--azure)">55以上</b>がおすすめ<br>地点ごとの解説リールは19時から</div></div><div class="rows">${rows}</div>`;
+  const title = WD ? "今週の平日の波予想" : "今週末の波予想";
+  const sub = WD ? `${DJ[KEYS[0]]}〜${DJ[KEYS[KEYS.length - 1]]}のベスト（朝優先）` : "各地点の土日ベスト";
+  wrap.innerHTML = `<div class="brand">WAVE HACK</div><h1 style="font-size:76px;margin-top:16px">${title}</h1>
+    <div style="display:flex;align-items:center;gap:20px"><div class="period" style="flex:none;white-space:nowrap">${S.period}</div><div style="margin-top:22px;font:700 28px/1.35 var(--jp);color:var(--muted)">${sub}｜<b style="color:var(--azure)">55以上</b>がおすすめ<br>地点ごとの解説リールは18時から</div></div><div class="rows">${rows}</div>`;
 }
 window.__storyReady = true;
 </script>

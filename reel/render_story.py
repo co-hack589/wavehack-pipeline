@@ -26,7 +26,10 @@ def main() -> int:
         story = {"mode": "edu", "ep": json.loads(a.edu.read_text(encoding="utf-8"))}
     else:
         d = json.loads(a.week.read_text(encoding="utf-8"))
+        # mode: week の中で、週末版（木曜）と平日版（月曜）を reel_data の mode で分ける
         story = {"mode": "week", "period": d["period"], "points": d["points"]}
+        if d.get("mode") == "weekday":
+            story.update(mode="weekday", keys=d["keys"], dayJ=d.get("dayJ", {}))
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)

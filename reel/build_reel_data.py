@@ -1,11 +1,15 @@
-"""週末リール用データを dashboard.json から作る。
+"""週次リール用データを dashboard.json から作る（--mode weekend: 木曜の土日版 / weekday: 月曜の火〜金版）。
 
 出力 (JSON):
-  {"saturday", "sunday", "generated_at", "dayLabel", "period", "points": [...]}
+  {"mode", "keys", "dates", "saturday"|"first_day", "generated_at", "dayLabel", "period", "points": [...]}
+  keys は日のキー（weekend: sat/sun、weekday: tue/wed/thu/fri）。週末版は従来どおり "saturday" / "sunday" も持つ
 points[] は主要9地点（scripts/generate_instagram_post.FEATURED_POINTS）ごとに
-  days.sat/sun: 日中スロット（時刻・スコア・波高・周期・うねり/風）
+  days.<key>: 日中スロット（時刻・スコア・波高・周期・うねり/風）
   members: 同じエリア（nationwide_points の area_name）の全地点の日中平均スコア
-  tide.sat/sun: 0〜23時の潮位
+  tide.<key>: 0〜23時の潮位
+  tides.<key>: 潮回りと満潮・干潮の推定時刻（reel/tide_info.py）
+  picks.<key>: 平日版だけ。その日に見せる枠（朝を優先。reel_mode.day_pick）
+  ref.<key>: その日が参考値レンジ（予報5日目以降）の枠だけで作られたら true
 """
 
 from __future__ import annotations
@@ -20,7 +24,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from generate_instagram_post import FEATURED_POINTS, next_saturday  # noqa: E402
+from generate_instagram_post import FEATURED_POINTS  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import reel_mode as RM  # noqa: E402
+from tide_info import day_tide  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 MIYAZAKI_PORTS = {"MG", "AB"}  # 宮崎の初期9地点は nationwide_points に無いので潮位港で判定
@@ -57,8 +65,15 @@ def slot_view(s: dict) -> dict:
     }
 
 
-def build(dashboard: dict, area_names: dict[str, str], sat: date) -> dict:
-    days = {"sat": sat.isoformat(), "sun": (sat + timedelta(days=1)).isoformat()}
+def is_ref(point: dict, day: str) -> bool:
+    """その日の日中に信頼レンジの枠が無く、参考値だけで作ったか。"""
+    slots = [s for s in point.get("slots", []) if s.get("timestamp_jst", "")[:10] == day and s.get("is_daylight")]
+    return bool(slots) and all(s.get("is_extended") for s in slots)
+
+
+def build(dashboard: dict, area_names: dict[str, str], first: date, mode: str = RM.WEEKEND) -> dict:
+    ks = RM.KEYS[mode]
+    days = {k: (first + timedelta(days=i)).isoformat() for i, k in enumerate(ks)}
     points = dashboard["points"]
     out = []
     for area, name, candidates, area_filter in FEATURED_POINTS:
@@ -73,13 +88,18 @@ def build(dashboard: dict, area_names: dict[str, str], sat: date) -> dict:
             "beach": best.get("beach_direction"), "beach_deg": best.get("beach_direction_deg"),
             "bottom": best.get("bottom_type"), "notes": best.get("local_notes"),
             "days": {k: [slot_view(s) for s in day_slots(best, d)] for k, d in days.items()},
-            "tide": {k: [round(x["tide_m"], 2) for x in best.get("tide_hourly", []) if x["timestamp_jst"][:10] == d]
+            "tide": {k: [round(x["tide_m"], 2) for x in best.get("tide_hourly", [])
+                         if x["timestamp_jst"][:10] == d and x.get("tide_m") is not None]
                      for k, d in days.items()},
+            "tides": {k: day_tide(best.get("tide_hourly", []), date.fromisoformat(d)) for k, d in days.items()},
+            "ref": {k: is_ref(best, d) for k, d in days.items()},
             "members": [],
         }
         for k, slots in row["days"].items():
             if not slots:
                 raise SystemExit(f"ERROR: {name} の {days[k]} 日中スロットがありません")
+        if mode == RM.WEEKDAY:
+            row["picks"] = {k: RM.day_pick(row["days"][k]) for k in ks}
         for p in points:
             if area_group(p, area_names) != group:
                 continue
@@ -89,28 +109,38 @@ def build(dashboard: dict, area_names: dict[str, str], sat: date) -> dict:
                 m[k] = round(statistics.mean(v) * 100) if v else None
             row["members"].append(m)
         out.append(row)
-    sat_d, sun_d = sat, sat + timedelta(days=1)
-    return {
-        "saturday": days["sat"], "sunday": days["sun"], "generated_at": dashboard.get("generated_at"),
-        "dayLabel": {"sat": f"{sat_d.month}/{sat_d.day} SAT", "sun": f"{sun_d.month}/{sun_d.day} SUN"},
-        "period": f"{sat_d.month}/{sat_d.day} – {sun_d.month}/{sun_d.day}",
+    ds = {k: date.fromisoformat(d) for k, d in days.items()}
+    first_d, last_d = ds[ks[0]], ds[ks[-1]]
+    data = {
+        "mode": mode, "keys": list(ks), "dates": days, "generated_at": dashboard.get("generated_at"),
+        "dayLabel": {k: f"{d.month}/{d.day} {RM.DAYEN[k]}" for k, d in ds.items()},
+        "dayJ": {k: RM.DAYJ[k] for k in ks},
+        "period": f"{first_d.month}/{first_d.day} – {last_d.month}/{last_d.day}",
         "points": out,
     }
+    if mode == RM.WEEKEND:
+        data.update(saturday=days["sat"], sunday=days["sun"])
+    else:
+        data.update(first_day=days[ks[0]], last_day=days[ks[-1]])
+    return data
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--dashboard", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--saturday", help="YYYY-MM-DD（既定: JST 今日から見て次の土曜）")
+    ap.add_argument("--mode", choices=RM.MODES, default=RM.WEEKEND, help="weekend: 木曜の土日版（既定） / weekday: 月曜の火〜金版")
+    ap.add_argument("--saturday", help="weekend の土曜 YYYY-MM-DD（既定: JST 今日から見て次の土曜）")
+    ap.add_argument("--first-day", help="weekday の火曜 YYYY-MM-DD（既定: JST 今日から見て次の火曜。火曜当日はその日）")
     args = ap.parse_args()
-    sat = date.fromisoformat(args.saturday) if args.saturday else next_saturday(datetime.now(JST).date())
+    given = args.saturday if args.mode == RM.WEEKEND else args.first_day
+    first = date.fromisoformat(given) if given else RM.first_day(args.mode, datetime.now(JST).date())
     nationwide = json.loads((Path(__file__).parent / "assets" / "nationwide_points.json").read_text(encoding="utf-8"))
     area_names = {p["name"]: p["area_name"] for p in nationwide["points"]}
-    data = build(json.loads(args.dashboard.read_text(encoding="utf-8")), area_names, sat)
+    data = build(json.loads(args.dashboard.read_text(encoding="utf-8")), area_names, first, args.mode)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    print(args.out, data["saturday"], data["generated_at"], [f"{p['name']}:{p['group']}:{len(p['members'])}" for p in data["points"]])
+    print(args.out, args.mode, RM.anchor(data), data["generated_at"], [f"{p['name']}:{p['group']}:{len(p['members'])}" for p in data["points"]])
     return 0
 
 
