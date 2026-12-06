@@ -93,6 +93,20 @@ do_fetch() {
   quiet fetch_sources python3 "$HERE/fetch_sources.py" "$WORK/candidates.json" "$WORK/published.json" "$WORK/materials.json" --max 12
 }
 
+# facts.json の skipped を理由のコードごとの件数にする（候補の題・URL は出さない）
+skipped_summary() {
+  python3 - "$1" << 'PY' 2> /dev/null || echo "読めない"
+import json, sys
+sk = json.load(open(sys.argv[1], encoding="utf-8")).get("skipped") or []
+c = {}
+for x in sk:
+    r = x.get("reason") if isinstance(x, dict) else None
+    r = r if isinstance(r, str) and r.isascii() and r.replace("_", "").isalnum() and len(r) <= 20 else "invalid"
+    c[r] = c.get(r, 0) + 1
+print(", ".join(f"{k}={v}" for k, v in sorted(c.items())) or "なし")
+PY
+}
+
 n_materials() {
   python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["candidates"]))' "$WORK/materials.json"
 }
@@ -130,8 +144,10 @@ PY
   quiet facts_extract node "$HERE/check_drafts.mjs" extract "$WORK/facts_raw.json" > "$WORK/facts.json"
   local n_topics
   n_topics="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("topics", [])))' "$WORK/facts.json")"
-  log "選ばれた話題 $n_topics 件"
+  log "選ばれた話題 $n_topics 件（選ばなかった理由: $(skipped_summary "$WORK/facts.json")）"
   if [ "$n_topics" = 0 ]; then
+    # 材料があるのに0件。理由のコードと、読んだトークン数（上の Claude 1回目の行の in_tokens）で「本当に該当なし」かを見分ける
+    echo "::warning title=news-draft::材料 $n 件から話題が0件（理由のコードはログの「選ばなかった理由」）"
     return 0
   fi
 
@@ -211,4 +227,4 @@ case "$CMD" in
     exit 2
     ;;
 esac
-log "終わり（$CMD）"
+log "終わり（${CMD}）"

@@ -52,6 +52,14 @@ class _NoOffsiteRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoOffsiteRedirect())
 
 
+# NUL などの制御文字（改行・タブ以外）。PR TIMES の題に NUL が混じることがある（2026-12 に確認）
+_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def clean(s) -> str:
+    return _CTRL_RE.sub("", s) if isinstance(s, str) else s
+
+
 def html_to_text(raw: str) -> str:
     raw = re.sub(r"(?is)<(script|style|noscript|svg|header|footer|nav|form)[^>]*>.*?</\1>", " ", raw)
     m = re.search(r"(?is)<(article|main)[^>]*>(.*?)</\1>", raw)
@@ -60,7 +68,7 @@ def html_to_text(raw: str) -> str:
     text = html.unescape(re.sub(r"<[^>]+>", " ", body))
     text = re.sub(r"[ \t　]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text)
-    return text.strip()[:MAX_TEXT]
+    return clean(text).strip()[:MAX_TEXT]
 
 
 def fetch_text(url: str, opener=None) -> tuple[str, str]:
@@ -103,7 +111,7 @@ def main(argv: list[str]) -> int:
     out = []
     for c in picked[:limit]:
         text, status = fetch_text(c["url"])
-        out.append({**{k: c.get(k) for k in ("id", "feed", "publisher", "title", "url", "published_at", "summary", "group")},
+        out.append({**{k: clean(c.get(k)) for k in ("id", "feed", "publisher", "title", "url", "published_at", "summary", "group")},
                     "page_text": text, "page_status": status,
                     "lang": lang_of(f"{c.get('title', '')} {c.get('summary', '')} {text[:500]}")})
     json.dump({"candidates": out}, open(argv[3], "w", encoding="utf-8"), ensure_ascii=False, indent=1)

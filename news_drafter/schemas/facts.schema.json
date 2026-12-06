@@ -25,6 +25,17 @@
           "image_needs_check": { "type": "boolean" }
         }
       }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["candidate_id", "reason"],
+        "properties": {
+          "candidate_id": { "type": "string" },
+          "reason": { "enum": ["not_surf", "low_value", "media_roundup", "paid_members", "photo_centric", "over_max", "no_facts", "other"] }
+        }
+      }
     }
   }
 }

@@ -19,6 +19,13 @@
 - person_centric: 特定の個人（選手など）が中心の話題なら true
 - image_needs_check: リリースの画像や SNS の投稿を使いたくなる話題なら true（使ってよい条件は人が確かめる）
 
+## 選ばなかった材料
+- topics に入れなかった <source> は、すべて skipped に id と理由のコードを1つずつ入れる（理由の文章は書かない）
+  - not_surf: サーフィンと関係が薄い / low_value: 日本のサーファーにとって価値が低い / media_roundup: 他のメディアの記事のまとめ /
+    paid_members: 有料会員向け / photo_centric: 他人の写真が中心 / over_max: 価値はあるが {{MAX}} 件の上限で外した /
+    no_facts: 本文・要約から事実を取り出せない / other: それ以外
+  - topics の candidate_ids に入れたものは skipped に入れない
+
 出力は指定の JSON スキーマに従う。
 
 {{SOURCES}}
