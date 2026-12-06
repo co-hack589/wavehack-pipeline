@@ -9,6 +9,7 @@ points[] は主要9地点（scripts/generate_instagram_post.FEATURED_POINTS）�
   tide.<key>: 0〜23時の潮位
   tides.<key>: 潮回りと満潮・干潮の推定時刻（reel/tide_info.py）
   picks.<key>: 平日版だけ。その日に見せる枠（朝を優先。reel_mode.day_pick）
+  trend / also: 平日版だけ。今週の流れと、ベスト以外で「この日もいい」日（reel/weekday_trend.py）
   ref.<key>: その日が参考値レンジ（予報5日目以降）の枠だけで作られたら true
 """
 
@@ -29,6 +30,8 @@ from generate_instagram_post import FEATURED_POINTS  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import reel_mode as RM  # noqa: E402
 from tide_info import day_tide  # noqa: E402
+import weekday_trend as WT  # noqa: E402
+from narration_scenes import surf_m  # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 MIYAZAKI_PORTS = {"MG", "AB"}  # 宮崎の初期9地点は nationwide_points に無いので潮位港で判定
@@ -100,6 +103,9 @@ def build(dashboard: dict, area_names: dict[str, str], first: date, mode: str = 
                 raise SystemExit(f"ERROR: {name} の {days[k]} 日中スロットがありません")
         if mode == RM.WEEKDAY:
             row["picks"] = {k: RM.day_pick(row["days"][k]) for k in ks}
+            # 今週の流れ・ほかにおすすめの日（reel/weekday_trend.py。画面・読み上げ・キャプションはこれを読むだけ）
+            best_key = RM.best_of({"mode": mode, "keys": list(ks)}, row)[0]
+            row["trend"], row["also"] = WT.build_trend(row, list(ks), RM.DAYJ, best_key, surf_m)
         for p in points:
             if area_group(p, area_names) != group:
                 continue

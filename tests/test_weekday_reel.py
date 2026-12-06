@@ -274,9 +274,10 @@ class BuildTests(unittest.TestCase):
         import narration_scenes as N
         wd = B.build(dashboard(date(2026, 12, 7), 6), AREA_NAMES, date(2026, 12, 8), RM.WEEKDAY)
         lines = N.lines(wd["points"][0])
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(len(lines), 4)  # 一覧・今週の流れ・1時間ごと・うねりと風
         self.assertIn("木曜", lines[0])
-        self.assertIn("潮回りは", lines[1])
+        self.assertTrue(lines[1].startswith("今週の流れは、"))
+        self.assertIn("潮回りは", lines[2])
         self.assertNotIn("満潮", "".join(lines))  # 満干の時刻は読まない（尺が伸びるため）
 
 

@@ -38,20 +38,29 @@ def size_words(m: float, per: float | None = None) -> str:
     return "頭オーバー"
 
 def lines_weekday(P: dict) -> list[str]:
-    """月曜の平日版（火〜金）。シーン1=4日の一覧、2=いちばん良い日の1時間ごと、3=うねりと風。
-    潮は尺が伸びるので読まない（潮回りだけシーン2で1回）。"""
+    """月曜の平日版（火〜金）。シーン1=4日の一覧（ベストと、ほかにおすすめの日）、2=今週の流れ、
+    3=いちばん良い日の1時間ごと、4=うねりと風。
+    潮は尺が伸びるので読まない（潮回りだけシーン3で1回）。"""
     data = {"mode": RM.WEEKDAY, "keys": list(P["days"])}
     key, s = RM.best_of(data, P)
     size = size_words(s["h"], s.get("per"))
     when = f"{DAYJ[key]}の朝、{jtime(s['t'])}ごろ" if s.get("morning") else f"{DAYJ[key]}の{jtime(s['t'])}ごろ"
-    good = sum(1 for m in P["members"] if (m[key] or 0) >= 55)
-    area = P["group"].replace("・", "")
     tide = (P.get("tides") or {}).get(key, {}).get("name")
+    also = ""
+    if P.get("also"):
+        import weekday_trend as WT
+        # 1日なら時間帯まで（「水曜の朝もおすすめです。」）、2日以上は曜日だけ（尺を伸ばしすぎない）
+        if len(P["also"]) == 1:
+            also = WT.when_words(P["also"][0], P["picks"][P["also"][0]], RM.DAYJ, spoken=True) + "もおすすめです。"
+        else:
+            also = "、".join(RM.DAYJ[k] + "曜" for k in P["also"]) + "もおすすめです。"
+    trend = (P.get("trend") or {}).get("say") or ""
     return [
-        f"今週の平日の{P['name']}。いちばん良さそうなのは{when}です。",
-        f"{DAYJ[key]}は{size}のサイズ。" + (f"{area}エリアでは{len(P['members'])}地点中{good}地点がおすすめ。" if good else "")
-        + (f"潮回りは{tide}です。" if tide else ""),
-        f"うねりは{s['swell']}から、周期{round(s['per'])}秒。風は{s['wms']:.0f}メートルの{s['wind']}です。",
+        f"今週の平日の{P['name']}。いちばん良さそうなのは{when}です。" + also,
+        trend,
+        # エリアのおすすめ地点数は読まない（キャプションにある。今週の流れを足したぶん尺を40秒前後に抑える）
+        f"{DAYJ[key]}は{size}のサイズ。" + (f"潮回りは{tide}です。" if tide else ""),
+        f"うねりは{s['swell']}から周期{round(s['per'])}秒、風は{s['wms']:.0f}メートルの{s['wind']}です。",
     ]
 
 

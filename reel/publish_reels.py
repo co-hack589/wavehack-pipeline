@@ -73,12 +73,21 @@ def caption(data: dict, P: dict) -> str:
             x = P["picks"][k]
             ref = "（参考値）" if P.get("ref", {}).get(k) else ""
             days.append(f"{DAYJ[k]}　{'朝' if x.get('morning') else ''}{int(x['t'][:2])}時〜　{_size(x)}　SCORE {x['score']}{ref}")
+        extra = []
+        if P.get("trend"):
+            extra.append(P["trend"]["caption"])
+        if P.get("also"):
+            import weekday_trend as WT
+            extra.append("ほかにおすすめの日: " + "、".join(
+                f"{WT.when_words(k, P['picks'][k], DAYJ)}（SCORE {P['picks'][k]['score']}）" for k in P["also"]))
         lines = [
             head_line(data, P),
             "",
             "各日のおすすめ時間（朝に入れる時間を優先）",
             *days,
             "",
+            *extra,
+            *([""] if extra else []),
             f"ベスト: {DAYJ[key]}曜 {s['t']}〜／うねり {s['swell']}から 周期{round(s['per'])}秒　風: {s['wind']} {s['wms']:.0f}m/s",
             area,
         ]

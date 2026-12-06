@@ -424,15 +424,66 @@ function sceneWeek(stage, P, t0, dur = 7600) {
     const num = el(sc, "position:relative;font:900 58px/1 var(--num)", "0");
     el(sc, "position:relative;margin-top:2px;font:800 16px var(--num);letter-spacing:3px", "SCORE");
     const td = el(c, "left:40px;top:160px;width:890px;font:700 27px/1.2 var(--jp);color:var(--muted);white-space:nowrap", tideLine(P.tides && P.tides[k]));
+    // 0秒目のコマに4日分の一覧が出ているように、カードと SCORE は最初から出す（写真の無いエリアでも冒頭が空にならない）。
+    // 動くのはベスト・この日もいいの印と潮の行だけ
+    num.textContent = s.score;
     const d = t0 + 150 + i * 280;
-    fadeUp(c, d, 500, 30); pop(sc, d + 250, 400); countUp(num, s.score, d + 300, 700); fadeIn(td, d + 500, 400);
+    fadeIn(td, d + 300, 400);
     if (isB) {
       const tag = el(S, `left:${56 + 968 - 30 - 124 - 24 - 150}px;top:${y + 46}px;width:150px;height:52px;border-radius:999px;background:var(--azure);color:#fff;text-align:center;font:900 28px/52px var(--jp)`, "ベスト");
       pop(tag, t0 + 150 + KEYS.length * 280 + 600, 500);
+    } else if ((P.also || []).includes(k)) {
+      // ベスト以外で「この日もいい」日（build_reel_data.py の also）。ベストと区別して白地に青の枠
+      const tag = el(S, `left:${56 + 968 - 30 - 124 - 24 - 190}px;top:${y + 46}px;width:190px;height:52px;border-radius:999px;background:#fff;border:3px solid var(--azure);color:var(--azure);text-align:center;font:900 26px/46px var(--jp)`, "この日もいい");
+      pop(tag, t0 + 150 + KEYS.length * 280 + 900, 500);
     }
   });
   const note = el(S, `left:72px;top:${TOP + KEYS.length * (CH + GAP) + 6}px;width:936px;text-align:center;font:700 26px/1.4 var(--jp);color:var(--muted);text-shadow:0 0 12px #fff`, "各日のおすすめ時間（朝に入れる時間を優先）｜SCORE 55以上が青");
   fadeIn(note, t0 + 1600, 500);
+  fadeOut(S, t0 + dur - 400, 400);
+  return t0 + dur;
+}
+
+// ---------- 平日版シーン2: 今週の流れ ----------
+// 火〜金の「その日の最大の波（日中）」を棒で、上を線でつなぎ、下に SCORE と平均の風。要約は build_reel_data.py の trend.lines
+function sceneTrend(stage, P, t0, dur = 7500) {
+  const S = el(stage, "left:0;top:0;width:1080px;height:1920px");
+  fadeIn(S, t0, 400);
+  heading(S, `今週の流れ｜${window.__REEL__.period}`, P.name);
+  pillEl(S, "right:72px;top:390px", `${DAYJ[KEYS[0]]}〜${DAYJ[KEYS[KEYS.length - 1]]}`);
+  const T = P.trend;
+  const card = el(S, "left:56px;top:500px;width:968px;height:730px;border-radius:32px;background:rgba(255,255,255,.94);box-shadow:0 18px 34px rgba(7,28,59,.10)");
+  fadeUp(card, t0 + 100, 600, 40);
+  el(card, "left:40px;top:34px;font:700 28px var(--jp);color:var(--muted)", "各日の最大の波（日中）");
+  const maxS = Math.max(1.2, ...KEYS.map(k => T.days[k].size)) * 1.15;
+  const top = 150, base = 450, H = base - top, CW = 170, GAP = (968 - 140 - CW * KEYS.length) / (KEYS.length - 1);
+  const tops = [];
+  KEYS.forEach((k, i) => {
+    const d = T.days[k], x = 70 + i * (CW + GAP), bh = Math.max(10, d.size / maxS * H), good = d.score >= HI;
+    const bar = el(card, `left:${x}px;top:${base - bh}px;width:${CW}px;height:${bh}px;border-radius:24px 24px 8px 8px;transform-origin:50% 100%;background:${good ? "linear-gradient(180deg,#5ab4ff,#0877f9)" : "linear-gradient(180deg,#dfe7f1,#b5c0ce)"}`);
+    const dl = t0 + 400 + i * 220;
+    anim(bar, [{transform: "scaleY(0)"}, {transform: "scaleY(1)"}], dl, 700, "cubic-bezier(.3,1.2,.5,1)");
+    tops.push([x + CW / 2, base - bh]);
+    const v = el(card, `left:${x - 20}px;width:${CW + 40}px;top:${base - bh - 50}px;text-align:center;font:800 34px var(--num);color:${good ? "var(--azure)" : "var(--muted)"}`, `${d.size.toFixed(1)}m`);
+    fadeUp(v, dl + 500, 400, 16);
+    el(card, `left:${x - 20}px;width:${CW + 40}px;top:${base + 12}px;text-align:center;font:700 26px var(--jp);color:var(--muted);white-space:nowrap`, d.label);
+    el(card, `left:${x}px;width:${CW}px;top:${base + 52}px;text-align:center`, `<div style="position:relative;font:900 46px/1 var(--jp)">${DAYJ[k]}</div><div style="position:relative;margin-top:4px;font:800 22px/1 var(--num);color:var(--muted)">${DAYLABEL[k].split(" ")[0]}</div>`);
+    const chip = el(card, `left:${x + CW / 2 - 40}px;top:${base + 140}px;width:80px;height:80px;border-radius:50%;background:${good ? "var(--azure)" : "#8a9bb3"};color:#fff;text-align:center;font:900 36px/80px var(--num)`, "0");
+    pop(chip, dl + 600, 400); countUp(chip, d.score, dl + 650, 600);
+    el(card, `left:${x - 20}px;width:${CW + 40}px;top:${base + 232}px;text-align:center;font:700 24px var(--jp);color:var(--muted);white-space:nowrap`, `風 ${Math.round(d.wind)}m/s`);
+  });
+  el(card, `left:0;top:${base + 150}px;width:60px;text-align:center;font:800 16px var(--num);letter-spacing:2px;color:var(--faint)`, "SCORE");
+  // 棒の上をつなぐ線（増減が一目で分かるように）
+  const pts = tops.map(([x, y]) => `${x},${y - 64}`).join(" ");
+  const line = el(card, "left:0;top:0;width:968px;height:500px", `<svg width="968" height="500" viewBox="0 0 968 500" style="position:static;display:block"><polyline points="${pts}" fill="none" stroke="#e56f2f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 12"/></svg>`);
+  fadeIn(line, t0 + 400 + KEYS.length * 220 + 500, 500);
+  // 要約（2行まで。長いときは文字を縮めて 1250〜1460px に収める）
+  const box = el(S, "left:56px;top:1250px;width:968px;height:210px;border-radius:28px;background:#fff;box-shadow:0 14px 30px rgba(7,28,59,.08)");
+  fadeUp(box, t0 + 1600, 500, 20);
+  const txt = el(box, "left:40px;top:22px;width:888px", T.lines.filter(Boolean).map((l, i) => `<div style="position:relative;font:${i ? 700 : 900} 32px/1.4 var(--jp);color:${i ? "var(--muted)" : "var(--ink)"};margin-top:${i ? 6 : 0}px">${l}</div>`).join(""));
+  const h0 = txt.offsetHeight;
+  if (h0 > 166) [...txt.children].forEach(c => { c.style.fontSize = `${Math.floor(32 * 166 / h0)}px`; });
+  [...txt.children].forEach((c, i) => fadeUp(c, t0 + 1900 + i * 600, 500, 16));
   fadeOut(S, t0 + dur - 400, 400);
   return t0 + dur;
 }
@@ -454,7 +505,8 @@ function sceneCta(stage, P, t0, dur = 3000) {
 let current = Math.max(0, POINTS.findIndex(p => p.name === new URLSearchParams(location.search).get("point")));
 // シーンごとのナレーション（[秒数...]）。各シーンの頭で再生し、音声が長いシーンは尺を伸ばす
 const NARR = window.__REEL__.narr;
-const DEFAULT_DUR = MODE === "weekday" ? [7600, 6000, 6200, 3000] : [6200, 7300, 6200, 3000];
+// 平日版: 一覧 → 今週の流れ → いちばん良い日の1時間ごと → うねりと風 → 誘導（5シーン）
+const DEFAULT_DUR = MODE === "weekday" ? [7600, 7500, 6000, 6200, 3000] : [6200, 7300, 6200, 3000];
 const voices = [];
 let withSound = false;
 const RENDER = new URLSearchParams(location.search).has("render");
@@ -476,10 +528,25 @@ function play() {
   mark(st, 0, 0);
   say(0, 0);
   // 平日版: 火〜金の一覧 → いちばん良い日の1時間ごと → うねりと風 → 誘導
-  const t1 = MODE === "weekday" ? sceneWeek(st, P, 0, dur[0]) : sceneMap(st, P, 0, dur[0]);
+  if (MODE === "weekday") {
+    // 平日版: 火〜金の一覧 → 今週の流れ → いちばん良い日の1時間ごと → うねりと風 → 誘導
+    const w1 = sceneWeek(st, P, 0, dur[0]);
+    mark(st, 1, w1); say(1, w1);
+    const w2 = sceneTrend(st, P, w1, dur[1]);
+    mark(st, 2, w2); say(2, w2);
+    const w3 = sceneHours(st, P, w2, dur[2], [weekendBest(P).key]);
+    mark(st, 3, w3); say(3, w3);
+    const w4 = sceneCompass(st, P, w3, dur[3]);
+    say(4, w4);
+    const wend = sceneCta(st, P, w4, dur[4]);
+    if (RENDER) { window.__render = {starts: [0, w1, w2, w3, w4], end: wend}; return; }
+    vp._loop = setTimeout(play, wend);
+    return;
+  }
+  const t1 = sceneMap(st, P, 0, dur[0]);
   mark(st, 1, t1);
   say(1, t1);
-  const t2 = sceneHours(st, P, t1, dur[1], MODE === "weekday" ? [weekendBest(P).key] : ["sat", "sun"]);
+  const t2 = sceneHours(st, P, t1, dur[1], ["sat", "sun"]);
   mark(st, 2, t2);
   say(2, t2);
   const t3 = sceneCompass(st, P, t2, dur[2]);
