@@ -183,9 +183,11 @@ function pillEl(parent, css, text) {
 // ---------- シーン1: エリアマップ ----------
 function sceneMap(stage, P, t0, dur = 6200) {
   const S = el(stage, "left:0;top:0;width:1080px;height:1920px");
-  areaBg(S, P, t0, 6200);
+  // 冒頭のシーンなら 0秒目から写真・見出し・エリア名を出しておく（冒頭のコマが空にならないように。地図と点は従来どおり順に出す）
+  const first = t0 === 0;
+  areaBg(S, P, t0, 6200, first);
   const [b, a, n] = heading(S, `週末の波予想｜${window.__REEL__.period}`, `${P.group}<span style="position:static;font-size:56px;letter-spacing:0">エリア</span>`, "color:var(--ink);text-shadow:0 0 18px rgba(255,255,255,.9)");
-  fadeUp(b, t0, 500, 20); fadeUp(a, t0 + 120); fadeUp(n, t0 + 260);
+  if (!first) { fadeUp(b, t0, 500, 20); fadeUp(a, t0 + 120); fadeUp(n, t0 + 260); }
   // 地図カードは SVG（968×1060・投影共有）の縦横比のまま 0.86 倍に縮めて 490〜1402px に収める
   const cardBox = el(S, "left:124px;top:490px;width:968px;height:1060px;transform:scale(.86);transform-origin:0 0");
   const card = el(cardBox, "left:0;top:0;width:968px;height:1060px;border-radius:32px;background:rgba(255,255,255,.88);border:4px solid #fff;box-shadow:0 18px 34px rgba(7,28,59,.10);overflow:hidden");
@@ -247,7 +249,7 @@ function sceneMap(stage, P, t0, dur = 6200) {
     return {m, me, dot, ring, sc, px, py, g, lab};
   });
   const pill = pillEl(S, "right:72px;top:390px", DAYLABEL.sat);
-  pop(pill, t0 + 700);
+  if (!first) pop(pill, t0 + 700);
   const legend = el(S, "right:72px;top:296px;font:700 24px var(--jp);color:var(--muted);text-shadow:0 0 12px rgba(255,255,255,.9)", "日中の平均スコア（55以上が<span style='position:static;color:var(--azure)'>青</span>）");
   fadeIn(legend, t0 + 900);
   const cnt = el(S, "left:72px;top:1416px;width:936px;font:700 32px/1.6 var(--jp);color:var(--ink);text-align:center;text-shadow:0 0 12px #fff", "");
