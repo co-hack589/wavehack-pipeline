@@ -116,11 +116,18 @@ class MetaAdsSnapshotTest(unittest.TestCase):
         self.assertEqual(first, {
             "date": "2026-12-08", "campaignId": "120200000000000001", "campaignName": "Wave Hack DL",
             "adsetId": "120200000000000010", "adsetName": "湘南", "adId": "meta_a_shonan", "adName": "meta_a_shonan",
-            "spend": 1500, "impressions": 10000, "linkClicks": 100,
+            "spend": 1500, "impressions": 10000, "linkClicks": 100, "landingPageViews": 0,
         })
         self.assertEqual(data["rows"][1]["spend"], 500.5, "小数の消化額はそのまま")
         self.assertEqual(data["rows"][2]["linkClicks"], 0, "inline_link_clicks が無い行は 0")
         self.assertEqual(meta.describe(data), "2 日分・広告 2 件・3 行")
+
+    def test_landing_page_views_from_actions(self):
+        raw = [{"date_start": "2026-12-08", "ad_id": "a", "adset_id": "s", "spend": "10",
+                "actions": [{"action_type": "link_click", "value": "9"},
+                            {"action_type": "landing_page_view", "value": "4"}]}]
+        self.assertEqual(meta.build_snapshot(raw, "2026-12-08", "2026-12-08")["rows"][0]["landingPageViews"], 4)
+        self.assertEqual(meta._landing_page_views(None), 0)
 
     def test_collect_before_start(self):
         fake = FakeMeta([])

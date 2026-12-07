@@ -42,6 +42,7 @@ FIELDS = [
     "spend",
     "impressions",
     "inline_link_clicks",
+    "actions",
 ]
 
 MetaGet = Callable[[str], dict]  # URL（access_token 付き）-> JSON
@@ -120,6 +121,16 @@ def _int_or_float(n: float):
     return int(n) if n == int(n) else round(n, 2)
 
 
+def _landing_page_views(actions: object) -> int:
+    """actions（[{"action_type": ..., "value": "12"}]）から landing_page_view の数。無ければ 0"""
+    if not isinstance(actions, list):
+        return 0
+    for a in actions:
+        if isinstance(a, dict) and a.get("action_type") == "landing_page_view":
+            return int(_num(a.get("value")))
+    return 0
+
+
 def build_snapshot(raw: list[dict], since: str, until: str) -> dict:
     """Insights の行（広告 × 日）を API に送る形にする（純粋関数）。
 
@@ -144,6 +155,7 @@ def build_snapshot(raw: list[dict], since: str, until: str) -> dict:
             "spend": _int_or_float(_num(r.get("spend"))),
             "impressions": int(_num(r.get("impressions"))),
             "linkClicks": int(_num(r.get("inline_link_clicks"))),
+            "landingPageViews": _landing_page_views(r.get("actions")),
         })
     rows.sort(key=lambda x: (x["date"], x["adsetId"], x["adId"]))
     return {
