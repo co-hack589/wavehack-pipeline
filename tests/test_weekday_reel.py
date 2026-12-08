@@ -139,15 +139,22 @@ class ModeTests(unittest.TestCase):
 
     def test_post_window(self):
         s, d = RM.post_window(RM.WEEKDAY, date(2026, 12, 8))
-        self.assertEqual((s, d), (datetime(2026, 12, 7, 18, 0, tzinfo=JST), datetime(2026, 12, 8, 9, 0, tzinfo=JST)))
+        self.assertEqual((s, d), (datetime(2026, 12, 7, 17, 30, tzinfo=JST), datetime(2026, 12, 8, 9, 0, tzinfo=JST)))
         s, d = RM.post_window(RM.WEEKEND, date(2026, 12, 12))
         self.assertEqual((s, d), (datetime(2026, 12, 10, 18, 0, tzinfo=JST), datetime(2026, 12, 12, 9, 0, tzinfo=JST)))
+
+    def test_publish_anchor(self):
+        # 15分おきの予定時刻の起点。平日版は月曜 17:30（2026-12-14 の回から）、週末版は木曜 18:00 のまま
+        wd = {"mode": RM.WEEKDAY, "first_day": "2026-12-15"}
+        self.assertEqual(PR._thursday_19(wd), datetime(2026, 12, 14, 17, 30, tzinfo=JST).timestamp())
+        we = {"saturday": "2026-12-19"}
+        self.assertEqual(PR._thursday_19(we), datetime(2026, 12, 17, 18, 0, tzinfo=JST).timestamp())
 
     def test_guard_weekday(self):
         first = date(2026, 12, 8)
         ok, wait = W.decide(RM.WEEKDAY, first, datetime(2026, 12, 7, 13, 17, tzinfo=JST))
         self.assertTrue(ok)
-        self.assertAlmostEqual(wait, (4 * 60 + 43) * 60)
+        self.assertAlmostEqual(wait, (4 * 60 + 13) * 60)
         self.assertEqual(W.decide(RM.WEEKDAY, first, datetime(2026, 12, 7, 23, 0, tzinfo=JST)), (True, 0.0))  # 遅れても火曜朝までは出す
         self.assertEqual(W.decide(RM.WEEKDAY, first, datetime(2026, 12, 8, 8, 59, tzinfo=JST)), (True, 0.0))
         self.assertEqual(W.decide(RM.WEEKDAY, first, datetime(2026, 12, 8, 9, 0, tzinfo=JST)), (False, 0.0))

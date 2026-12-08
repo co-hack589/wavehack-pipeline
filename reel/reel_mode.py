@@ -1,7 +1,7 @@
 """週次リールの「週末版（木曜）」と「平日版（月曜）」の違いをまとめる。
 
   weekend: 木曜 18:00 から投稿。対象は土日。遅れても土曜 9:00 以降は出さない（従来どおり）
-  weekday: 月曜 18:00 から投稿。対象は火〜金（月曜は18時の時点でほぼ終わっているので入れない）。
+  weekday: 月曜 17:30 から投稿。対象は火〜金（月曜は夕方の時点でほぼ終わっているので入れない）。
            遅れても火曜 9:00 以降は出さない（火曜の朝に入る人に間に合わないため）
 
 reel_data.json の "mode" で分ける。"mode" が無い古い reel_data は weekend として扱う。
@@ -18,7 +18,8 @@ MODES = (WEEKEND, WEEKDAY)
 KEYS = {WEEKEND: ("sat", "sun"), WEEKDAY: ("tue", "wed", "thu", "fri")}
 DAYJ = {"mon": "月", "tue": "火", "wed": "水", "thu": "木", "fri": "金", "sat": "土", "sun": "日"}
 DAYEN = {"mon": "MON", "tue": "TUE", "wed": "WED", "thu": "THU", "fri": "FRI", "sat": "SAT", "sun": "SUN"}
-POST_AT = _dt.time(18, 0)   # 投稿開始（JST）。木曜・月曜とも 18:00 から15分おき
+# 投稿開始（JST）。ここから15分おき。木曜版は 18:00、月曜版は 17:30（2026-12-14 の回から）
+POST_AT = {WEEKEND: _dt.time(18, 0), WEEKDAY: _dt.time(17, 30)}
 DEADLINE = _dt.time(9, 0)   # 対象の最初の日のこの時刻を過ぎたら出さない
 
 # 平日版で各日に見せる時間帯: 朝（10時より前）のいちばん良い枠が、その日のいちばん良い枠から
@@ -47,9 +48,9 @@ def first_day(mode: str, today: _dt.date) -> _dt.date:
 
 
 def post_window(mode: str, first: _dt.date) -> tuple[_dt.datetime, _dt.datetime]:
-    """(投稿開始, 期限)。週末版は木曜18:00〜土曜9:00、平日版は月曜18:00〜火曜9:00。"""
+    """(投稿開始, 期限)。週末版は木曜18:00〜土曜9:00、平日版は月曜17:30〜火曜9:00。"""
     before = 2 if mode == WEEKEND else 1
-    start = _dt.datetime.combine(first - _dt.timedelta(days=before), POST_AT, JST)
+    start = _dt.datetime.combine(first - _dt.timedelta(days=before), POST_AT[mode], JST)
     return start, _dt.datetime.combine(first, DEADLINE, JST)
 
 

@@ -208,7 +208,7 @@ def publish_story(image: Path, key: str) -> str:
 
 
 def _thursday_19(data: dict) -> float | None:
-    """投稿開始（UNIX 秒）。週末版はその週の木曜 18:00 JST、平日版は月曜 18:00 JST（reel_mode.post_window）。"""
+    """投稿開始（UNIX 秒）。週末版はその週の木曜 18:00 JST、平日版は月曜 17:30 JST（reel_mode.post_window）。"""
     try:
         return RM.window_of(data)[0].timestamp()
     except (KeyError, ValueError):
@@ -246,7 +246,7 @@ def main() -> int:
         targets = [P for P in targets if P["name"] not in skipped]
     failed = []
     # 11/19 運営者の指示: 予定（木曜19:00から15分おき）より遅れている日は待たず、できたものからまとめて出す。
-    # 各地点の予定時刻（18:00 + i×間隔）まで待つだけにする。予定どおりの日はこれまでと同じ15分おき（平日版は月曜18:00から）
+    # 各地点の予定時刻（投稿開始 + i×間隔）まで待つだけにする。予定どおりの日はこれまでと同じ15分おき（週末版は木曜18:00、平日版は月曜17:30から）
     t19 = _thursday_19(data)
     for i, P in enumerate(targets):
         if i and not a.dry_run:

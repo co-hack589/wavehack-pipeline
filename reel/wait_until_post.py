@@ -1,9 +1,9 @@
 """週次リールの投稿開始時刻まで待つ。
   週末版（既定）: 対象の土曜の2日前＝木曜 18:00 JST から。土曜 9:00 を過ぎていれば publish=false
-  平日版（--mode weekday）: 対象の火曜の前日＝月曜 18:00 JST から。火曜 9:00 を過ぎていれば publish=false
+  平日版（--mode weekday）: 対象の火曜の前日＝月曜 17:30 JST から。火曜 9:00 を過ぎていれば publish=false
 時刻の決まりは reel/reel_mode.py の post_window にまとめてある。
 
-GitHub Actions の1ジョブは最長6時間なので、朝に動画を作ってから 18:00 まで待つときは
+GitHub Actions の1ジョブは最長6時間なので、朝に動画を作ってから投稿開始（18:00 / 17:30）まで待つときは
 --cap で1ジョブ内の待ち時間を区切り、次のジョブで残りを待つ。
 
   python reel/wait_until_post.py --saturday 2026-10-17 [--cap 秒] [--now]

@@ -1,12 +1,12 @@
 name: weekday-reel
 
 # ---------------------------------------------------------------------------
-# 毎週月曜「今週の平日の波予想」リール（主要9地点、火〜金）を生成し、18:00 JST から15分おきに Instagram へ投稿する。
+# 毎週月曜「今週の平日の波予想」リール（主要9地点、火〜金）を生成し、17:30 JST から15分おきに Instagram へ投稿する。
 # 木曜の「週末の波予想」（weekly-reel.yml）の平日版。作り方は同じスクリプトを --mode weekday で使う:
 #   R2 dashboard.json → reel/build_reel_data.py --mode weekday → reel/narration_scenes.py（Gemini TTS Aoede、枠切れ時は Cloud TTS Autonoe）
 #   → reel/render_reel.py（火〜金の一覧 → 今週の流れ → いちばん良い日の1時間ごと → うねりと風 → 誘導）→ reel/publish_reels.py
 #   今週の流れ・ほかにおすすめの日（この日もいい）は reel/weekday_trend.py が数字から決まった言い回しで作る
-# 月曜 18:00 に出すので対象は火〜金（月曜はほぼ終わっている）。遅れても火曜 9:00 以降は出さない（reel/reel_mode.py の post_window）。
+# 月曜 17:30 に出すので対象は火〜金（月曜はほぼ終わっている）。遅れても火曜 9:00 以降は出さない（reel/reel_mode.py の post_window）。
 # 投稿済みの判定はキャプション1行目（「🌊 今週の平日の…」）。木曜版の1行目（「🌊 今週末の…」）とは重ならない。
 #
 # weekly-reel.yml に mode 入力を足さず別のワークフローにした理由:
@@ -22,9 +22,10 @@ name: weekday-reel
 #   THREADS_WEEKLY_ENABLED — 'true' のときだけ Threads にも動画を出す（weekly-reel と共通。2026-12-01 から既定オフ）
 #
 # ジョブ構成は weekly-reel.yml と同じ build → hold → publish。
-# 定期実行は Cloudflare Worker wavehack-warmer が月曜 JST 13:17 / 15:17 / 17:47 に workflow_dispatch（trigger=schedule）で起動する。
+# 定期実行は Cloudflare Worker wavehack-warmer が月曜 JST 13:17 / 15:17 / 17:07 に workflow_dispatch（trigger=schedule）で起動する。
 #   予定表は warmer の src/dispatch_schedule.ts。後続の起動は concurrency で待ち、publish_reels.py --pending で未投稿の地点だけを作る。
-# 月曜は教育シリーズ（edu-series.yml）を休む（18:00 が重なるため）。
+# 月曜は教育シリーズ（edu-series.yml）を休む（夕方の投稿が重なるため）。
+# 2026-12-14 から投稿開始を 18:00 → 17:30 に早めた（17:30 志田下、17:45 鵠沼、18:00 白浜…の順は従来どおり）。
 # ---------------------------------------------------------------------------
 
 on:
@@ -40,7 +41,7 @@ on:
         type: boolean
         default: true
       post_now:
-        description: '月曜 18:00 を待たずにすぐ投稿を始める'
+        description: '月曜 17:30 を待たずにすぐ投稿を始める'
         type: boolean
         default: false
       points:
@@ -171,7 +172,7 @@ jobs:
           retention-days: 14
 
   hold:
-    # 早く起動した場合、18:00 まで最大 5時間40分 ここで待つ（残りは publish ジョブで待つ）
+    # 早く起動した場合、17:30 まで最大 5時間40分 ここで待つ（残りは publish ジョブで待つ）
     needs: build
     if: needs.build.outputs.pending != '' && (inputs.trigger == 'schedule' || (!inputs.dry_run && !inputs.silent))
     runs-on: ubuntu-latest
@@ -201,7 +202,7 @@ jobs:
           name: weekday-reel-${{ github.run_id }}
           path: work
 
-      - name: Wait until Monday 18:00 JST (stop after Tuesday 09:00)
+      - name: Wait until Monday 17:30 JST (stop after Tuesday 09:00)
         id: wait
         run: python3 reel/wait_until_post.py --mode weekday --first-day ${{ needs.build.outputs.first_day }} ${{ inputs.post_now && '--now' || '' }}
 
@@ -222,7 +223,7 @@ jobs:
           print("story", publish_story(__import__("pathlib").Path(os.environ["WORK"] + "/story.jpg"), f"story-weekday-{data['first_day']}.jpg"))
           EOF
 
-      - name: Publish reels (月曜 18:00〜 15分おき)
+      - name: Publish reels (月曜 17:30〜 15分おき)
         if: steps.wait.outputs.publish == 'true'
         env:
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}

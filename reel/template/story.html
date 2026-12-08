@@ -64,7 +64,7 @@ if (S.mode === "edu") {
   const title = WD ? "今週の平日の波予想" : "今週末の波予想";
   const sub = WD ? `${DJ[KEYS[0]]}〜${DJ[KEYS[KEYS.length - 1]]}のベスト（朝優先）` : "各地点の土日ベスト";
   wrap.innerHTML = `<div class="brand">WAVE HACK</div><h1 style="font-size:76px;margin-top:16px">${title}</h1>
-    <div style="display:flex;align-items:center;gap:20px"><div class="period" style="flex:none;white-space:nowrap">${S.period}</div><div style="margin-top:22px;font:700 28px/1.35 var(--jp);color:var(--muted)">${sub}｜<b style="color:var(--azure)">55以上</b>がおすすめ<br>地点ごとの解説リールは18時から</div></div><div class="rows">${rows}</div>`;
+    <div style="display:flex;align-items:center;gap:20px"><div class="period" style="flex:none;white-space:nowrap">${S.period}</div><div style="margin-top:22px;font:700 28px/1.35 var(--jp);color:var(--muted)">${sub}｜<b style="color:var(--azure)">55以上</b>がおすすめ<br>地点ごとの解説リールは${WD ? "17時半" : "18時"}から</div></div><div class="rows">${rows}</div>`;
 }
 window.__storyReady = true;
 </script>
