@@ -28,6 +28,18 @@ class DueTest(unittest.TestCase):
         with mock.patch.object(post_promo, "live_app_version", return_value=(1, 9, 1)):
             self.assertFalse(post_promo.due(p, "2026-12-01"))
 
+    def test_done_is_never_due(self):
+        p = {"date": "2026-11-30", "after_app_version": "1.9.2", "done": True}
+        with mock.patch.object(post_promo, "live_app_version", return_value=(1, 9, 3)):
+            self.assertFalse(post_promo.due(p, "2026-12-09"))
+        self.assertFalse(post_promo.due({"date": "2026-12-04", "done": True}, "2026-12-04"))
+
+    def test_schedule_marks_finished_reels_done(self):
+        import json
+        posts = json.loads((ROOT / "promo" / "schedule.json").read_text(encoding="utf-8"))["posts"]
+        for v in ("partner-recruit-reel.mp4", "wave-report-reel-v2.mp4"):
+            self.assertTrue(next(p for p in posts if p["video"] == v).get("done"), v)
+
     def test_lookback_covers_a_month(self):
         self.assertGreaterEqual(post_promo.POSTED_LOOKBACK, 200)
 

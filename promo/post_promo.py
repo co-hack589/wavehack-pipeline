@@ -48,6 +48,9 @@ def live_app_version() -> tuple[int, ...] | None:
 
 
 def due(p: dict, today: str) -> bool:
+    # done: true は投稿を終えた印。Instagram から消した投稿は投稿済み判定に出てこないので、これで二度と選ばない
+    if p.get("done"):
+        return False
     if "after_app_version" not in p:
         return p["date"] == today
     if today < p["date"]:
