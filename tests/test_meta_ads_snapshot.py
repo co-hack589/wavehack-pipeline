@@ -206,6 +206,107 @@ class MetaAdsSnapshotTest(unittest.TestCase):
         self.assertNotIn(TOKEN, out + err)
         self.assertIn("RuntimeError", err)
 
+    # ---- Instagram のフォロー数 ----
+
+    @staticmethod
+    def follows_body(n):
+        return {"data": [{"name": "follows_and_unfollows", "period": "day", "id": "1/insights/follows_and_unfollows/day",
+                          "total_value": {"breakdowns": [{"dimension_keys": ["follow_type"], "results": [
+                              {"dimension_values": ["FOLLOWER"], "value": n},
+                              {"dimension_values": ["NON_FOLLOWER"], "value": 2}]}]}}]}
+
+    def test_jst_day_bounds(self):
+        s, u = meta.jst_day_bounds(date(2026, 12, 7))
+        self.assertEqual(s, 1796569200)  # 2026-12-06T15:00:00Z
+        self.assertEqual(u - s, 86400)
+
+    def test_collect_instagram_follows(self):
+        calls = []
+
+        def get(url):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+            calls.append(q)
+            day = date(1970, 1, 1) + __import__("datetime").timedelta(seconds=int(q["since"][0]) + 9 * 3600)
+            return self.follows_body(day.day)
+
+        ig = meta.collect_instagram_follows(get, "17841400000000000", TOKEN, date(2026, 12, 8))
+        self.assertEqual(ig["source"], "follows_and_unfollows")
+        self.assertEqual(len(ig["follows"]), meta.IG_DAYS)
+        self.assertEqual(ig["follows"]["2026-12-07"], 7, "前日")
+        self.assertEqual(ig["follows"]["2026-11-30"], 30, "前週の同じ曜日")
+        self.assertEqual(calls[0]["metric"], ["follows_and_unfollows"])
+        self.assertEqual(calls[0]["breakdown"], ["follow_type"])
+        self.assertEqual(calls[0]["metric_type"], ["total_value"])
+
+    def test_parse_follows_total(self):
+        self.assertEqual(meta.parse_follows_total(self.follows_body("23")), 23)
+        self.assertEqual(meta.parse_follows_total({"data": [{"name": "follows_and_unfollows", "total_value": {"value": 0}}]}), 0)
+        self.assertIsNone(meta.parse_follows_total({"data": []}))
+
+    def test_collect_instagram_falls_back_to_follower_count(self):
+        def get(url):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+            if q["metric"] == ["follows_and_unfollows"]:
+                raise meta.MetaError(400, 100, None, "OAuthException")
+            return {"data": [{"name": "follower_count", "period": "day", "values": [
+                {"value": 23, "end_time": "2026-12-07T08:00:00+0000"},
+                {"value": 5, "end_time": "2026-12-08T08:00:00+0000"}]}]}
+
+        ig = meta.collect_instagram_follows(get, "1", TOKEN, date(2026, 12, 8))
+        self.assertEqual(ig, {"follows": {"2026-12-06": 23, "2026-12-07": 5}, "source": "follower_count"})
+
+    def test_collect_instagram_never_raises(self):
+        def fail(url):
+            raise RuntimeError("boom " + url)
+
+        ig = meta.collect_instagram_follows(fail, "1", TOKEN, date(2026, 12, 8))
+        self.assertEqual(ig["follows"], {})
+        self.assertNotIn(TOKEN, ig["error"])
+        self.assertIn("取れませんでした", meta.describe_instagram(ig))
+
+    def test_cli_adds_instagram_without_logging_numbers(self):
+        sent = []
+        env = {"META_ADS_ACCESS_TOKEN": TOKEN, "META_AD_ACCOUNT_ID": "123", "META_ADS_SINCE": "2026-12-08",
+               "WAVEHACK_API_URL": "https://api.test", "WAVEHACK_CRON_SECRET": "s",
+               "IG_USER_ID": "17841400000000000", "IG_ACCESS_TOKEN": "IGtoken-not-real"}
+        pages = [PAGE1, PAGE2]
+
+        def get(url):
+            if "/insights?" in url and "graph.instagram.com" in url:
+                return self.follows_body(4321)
+            return pages.pop(0)
+
+        with mock.patch.object(cli, "post_snapshot", lambda api, secret, data: sent.append(data)), \
+                mock.patch.object(cli, "datetime") as dt:
+            dt.now.return_value.date.return_value = date(2026, 12, 16)
+            code, out, err = self.run_cli(env, ["--post"], get=get)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(sent[0]["instagram"]["follows"]["2026-12-15"], 4321)
+        self.assertIn("Instagram: フォロー 8 日分", out)
+        self.assertNotIn("4321", out + err)
+        self.assertNotIn("IGtoken-not-real", out + err)
+
+    def test_cli_instagram_failure_still_posts_ads(self):
+        sent = []
+        env = {"META_ADS_ACCESS_TOKEN": TOKEN, "META_AD_ACCOUNT_ID": "123", "META_ADS_SINCE": "2026-12-08",
+               "WAVEHACK_API_URL": "https://api.test", "WAVEHACK_CRON_SECRET": "s",
+               "IG_USER_ID": "1", "IG_ACCESS_TOKEN": "IGtoken-not-real"}
+        pages = [PAGE1, PAGE2]
+
+        def get(url):
+            if "graph.instagram.com" in url:
+                raise meta.MetaError(400, 10, None, "OAuthException")
+            return pages.pop(0)
+
+        with mock.patch.object(cli, "post_snapshot", lambda api, secret, data: sent.append(data)), \
+                mock.patch.object(cli, "datetime") as dt:
+            dt.now.return_value.date.return_value = date(2026, 12, 16)
+            code, out, err = self.run_cli(env, ["--post"], get=get)
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("instagram", sent[0])
+        self.assertEqual(len(sent[0]["rows"]), 3)
+        self.assertIn("code 10", out)
+
 
 if __name__ == "__main__":
     unittest.main()

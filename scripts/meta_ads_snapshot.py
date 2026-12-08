@@ -8,6 +8,8 @@
   META_ADS_ACCESS_TOKEN=... META_AD_ACCOUNT_ID=... python3 scripts/meta_ads_snapshot.py --out meta_ads.json
 
 META_ADS_ACCESS_TOKEN・META_AD_ACCOUNT_ID のどちらかが無いときは「未設定」と出して何もしない（成功で終わる）。
+任意: IG_USER_ID・IG_ACCESS_TOKEN（あれば Instagram の日ごとのフォロー数も data["instagram"] に入れる。
+  取れなくても広告の数字は送る）・IG_API_HOST（既定 graph.instagram.com）・IG_API_VERSION（既定 v26.0）
 任意: META_ADS_SINCE（広告開始日 YYYY-MM-DD。既定 2026-12-08）・META_ADS_API_VERSION（既定 v27.0）
 送るキー: meta_ads（POST /admin/snapshot、metrics_snapshots の key ごとに上書き）
 公開リポジトリなので、ログには数字・トークンを出さない（日数・件数だけ）。外部ライブラリ不要。
@@ -84,6 +86,20 @@ def main(argv: list[str] | None = None) -> int:
     if data is None:
         print(f"広告開始日（{since}）の前なので送りません")
         return 0
+
+    ig_user = os.environ.get("IG_USER_ID", "").strip()
+    ig_token = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+    ig = None
+    if ig_user and ig_token:
+        ig = meta.collect_instagram_follows(
+            meta.http_get, ig_user, ig_token, today,
+            os.environ.get("IG_API_HOST", "").strip() or meta.IG_API_HOST,
+            os.environ.get("IG_API_VERSION", "").strip() or meta.IG_API_VERSION,
+        )
+        if ig and ig.get("follows"):
+            data["instagram"] = {"follows": ig["follows"], "source": ig.get("source")}
+    print(meta.describe_instagram(ig))
+    print("actions の種類: " + (", ".join(data.get("actionTypes") or []) or "なし"))
 
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

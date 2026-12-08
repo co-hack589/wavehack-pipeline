@@ -13,6 +13,7 @@ name: ads-daily-report
 #   - ここ: Variables ADS_DAILY_REPORT_ACTIONS_ENABLED='false' で定期実行のジョブを skip（未設定は動く）
 #
 # Secrets: WAVEHACK_API_URL / WAVEHACK_CRON_SECRET（共通）/ META_ADS_ACCESS_TOKEN・META_AD_ACCOUNT_ID（任意）/ SLACK_BOT_TOKEN（失敗通知）
+#          IG_USER_ID・IG_ACCESS_TOKEN（任意。Instagram の日ごとのフォロー数を meta_ads に足す → まとめの「Instagram フォロー」）
 # 公開リポジトリなので、数字や文面はログに出さない（手動の dry_run も API の応答の有無だけ出す）。
 # ---------------------------------------------------------------------------
 
@@ -58,12 +59,16 @@ jobs:
           META_AD_ACCOUNT_ID: ${{ secrets.META_AD_ACCOUNT_ID }}
           META_ADS_SINCE: ${{ vars.META_ADS_SINCE }}
           META_ADS_API_VERSION: ${{ vars.META_ADS_API_VERSION }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_API_VERSION: v26.0
           WAVEHACK_API_URL: ${{ secrets.WAVEHACK_API_URL }}
           WAVEHACK_CRON_SECRET: ${{ secrets.WAVEHACK_CRON_SECRET }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
-            echo "dry_run: 取り直しはしない"
+            # 取れるかだけ確かめる（API には送らない。ログは日数・件数・種類だけ）
+            python3 scripts/meta_ads_snapshot.py
             exit 0
           fi
           python3 scripts/meta_ads_snapshot.py --post
@@ -90,7 +95,7 @@ jobs:
           RC=$?
           set -e
           # 文面（数字）はログに出さない。結果の種類だけ
-          python3 -c 'import json; r=json.load(open("/tmp/report.json")); print({k: r.get(k) for k in ("ok","sent","skipped","day","has_data","dry_run","error")})' 2>/dev/null || true
+          python3 -c 'import json; r=json.load(open("/tmp/report.json")); d={k: r.get(k) for k in ("ok","sent","skipped","day","has_data","dry_run","error")}; d.update({"instagram_line": "Instagram フォロー" in r["text"]} if isinstance(r.get("text"), str) else {}); print(d)' 2>/dev/null || true
           echo "HTTP $STATUS (curl rc=$RC)"
           if [ "$RC" -ne 0 ] || [ "$STATUS" -ge 400 ]; then
             echo "failed=HTTP $STATUS / curl rc=$RC" >> "$GITHUB_OUTPUT"

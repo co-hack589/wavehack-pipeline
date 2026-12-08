@@ -9,6 +9,9 @@ scripts/meta_ads_snapshot.py 経由で呼ぶ。API の POST /admin/snapshot に 
   広告 × 日の行（消化額・表示回数・リンクのクリック）だけを送り、日別・直近7日・累計・
   広告セット別・広告別の集計は API（wavehack-api の src/lib/meta-ads.ts）でする
 - 必要な権限は ads_read だけ（システムユーザーのトークン）
+- IG_USER_ID・IG_ACCESS_TOKEN があれば、Instagram の日ごとのフォロー数（前日から 8 日分）も
+  data["instagram"] = {"follows": {日: 数}, "source": ...} として一緒に送る（毎朝のまとめの「Instagram フォロー」）。
+  取れなくても広告の数字は送る
 - Meta への問い合わせは関数（get）を外から渡す。テストでは応答の例を返す関数を渡す
 - 外部ライブラリ不要（urllib だけ）
 - 公開リポジトリなので、ログに数字・トークン・応答の本文を出さない
@@ -204,4 +207,134 @@ def collect(get: MetaGet, account_id: str, token: str, today: date, since: str =
         return None
     s, u = rng
     raw = fetch_rows(get, insights_url(account_id, s, u, token, version))
-    return build_snapshot(raw, s, u)
+    data = build_snapshot(raw, s, u)
+    # ログ用（action_type の名前だけ。API は使わない）
+    data["actionTypes"] = action_types(raw)
+    return data
+
+
+# ---- Instagram のフォロー数（毎朝のまとめの「Instagram フォロー」） ------------------
+#
+# IG User Insights（instagram_business_manage_insights / instagram_manage_insights が要る）:
+#   GET https://{IG_API_HOST}/{版}/{IG_USER_ID}/insights
+#     metric=follows_and_unfollows, period=day, metric_type=total_value, breakdown=follow_type,
+#     since/until = その日の JST 0:00〜翌 0:00（UNIX 秒）
+#   応答の total_value.breakdowns[].results の dimension_values ["FOLLOWER"] がフォローした数
+#   （NON_FOLLOWER はフォロー解除）。フォロワー 100 未満のアカウントでは返らない。
+# follows_and_unfollows が使えないとき（エラー）は follower_count（period=day・time_series の
+# 日ごとの新しいフォロワー数。end_time の前日を「その日」とする）で取る。
+# どちらも取れなければ None（まとめはその行を出さないだけ）。
+
+IG_API_HOST = "graph.instagram.com"
+IG_API_VERSION = "v26.0"
+# 前日と、前週の同じ曜日まで（前日から 7 日前まで 8 日分）
+IG_DAYS = 8
+_JST_OFFSET = 9 * 3600
+
+
+def jst_day_bounds(day: date) -> tuple[int, int]:
+    """その日（JST）の 0:00 と翌日 0:00 の UNIX 秒"""
+    start = (day - date(1970, 1, 1)).days * 86400 - _JST_OFFSET
+    return start, start + 86400
+
+
+def ig_insights_url(host: str, version: str, user_id: str, token: str, params: dict) -> str:
+    uid = (user_id or "").strip()
+    if not uid.isdigit():
+        raise ValueError("IG_USER_ID は数字にしてください")
+    q = urllib.parse.urlencode({**params, "access_token": token})
+    return f"https://{host}/{version}/{uid}/insights?{q}"
+
+
+def parse_follows_total(body: dict) -> int | None:
+    """follows_and_unfollows（total_value・follow_type 別）の応答からフォローした数。data が空なら None"""
+    for m in body.get("data") or []:
+        if not isinstance(m, dict) or m.get("name") != "follows_and_unfollows":
+            continue
+        tv = m.get("total_value") or {}
+        for b in tv.get("breakdowns") or []:
+            for r in b.get("results") or []:
+                if "FOLLOWER" in (r.get("dimension_values") or []):
+                    return int(_num(r.get("value")))
+        # 内訳が無い（その日のフォロー・解除が 0）ときは 0
+        return 0
+    return None
+
+
+def parse_follower_count_series(body: dict) -> dict[str, int]:
+    """follower_count（time_series）の応答を {日: 数}。end_time の前日（UTC の日付）をその日とする"""
+    out: dict[str, int] = {}
+    for m in body.get("data") or []:
+        if not isinstance(m, dict) or m.get("name") != "follower_count":
+            continue
+        for v in m.get("values") or []:
+            end = str(v.get("end_time") or "")[:10]
+            try:
+                d = date.fromisoformat(end) - timedelta(days=1)
+            except ValueError:
+                continue
+            out[str(d)] = int(_num(v.get("value")))
+    return out
+
+
+def collect_instagram_follows(get: MetaGet, user_id: str, token: str, today: date,
+                              host: str = IG_API_HOST, version: str = IG_API_VERSION,
+                              days: int = IG_DAYS) -> dict | None:
+    """前日から days 日分の Instagram のフォロー数。{"follows": {日: 数}, "source": ...}。取れなければ None。
+
+    例外は外に出さない（まとめ全体を止めないため）。失敗の種類は "error" に入れる（数字・本文は入れない）。
+    """
+    targets = [today - timedelta(days=i) for i in range(1, days + 1)]
+    follows: dict[str, int] = {}
+    first_error: str | None = None
+    for d in targets:
+        s, u = jst_day_bounds(d)
+        try:
+            body = get(ig_insights_url(host, version, user_id, token, {
+                "metric": "follows_and_unfollows", "period": "day", "metric_type": "total_value",
+                "breakdown": "follow_type", "since": str(s), "until": str(u),
+            }))
+        except Exception as e:  # noqa: BLE001
+            first_error = str(e) if isinstance(e, (MetaError, ValueError)) else type(e).__name__
+            break
+        n = parse_follows_total(body)
+        if n is not None:
+            follows[str(d)] = n
+    if follows:
+        return {"follows": follows, "source": "follows_and_unfollows"}
+
+    # 予備: follower_count（time_series は 30 日まで。1 回で取れる）
+    s, _ = jst_day_bounds(targets[-1])
+    _, u = jst_day_bounds(targets[0])
+    try:
+        body = get(ig_insights_url(host, version, user_id, token, {
+            "metric": "follower_count", "period": "day", "since": str(s), "until": str(u),
+        }))
+        series = parse_follower_count_series(body)
+    except Exception as e:  # noqa: BLE001
+        err = str(e) if isinstance(e, (MetaError, ValueError)) else type(e).__name__
+        return {"follows": {}, "source": None, "error": (first_error or err)[:120]}
+    wanted = {str(d) for d in targets}
+    series = {k: v for k, v in series.items() if k in wanted}
+    if series:
+        return {"follows": series, "source": "follower_count"}
+    return {"follows": {}, "source": None, "error": (first_error or "empty")[:120]}
+
+
+def describe_instagram(ig: dict | None) -> str:
+    """ログ用（日数と取り方だけ。数は出さない）"""
+    if not ig:
+        return "Instagram: 未設定"
+    if not ig.get("follows"):
+        return f"Instagram: 取れませんでした（{ig.get('error') or '不明'}）"
+    return f"Instagram: フォロー {len(ig['follows'])} 日分（{ig.get('source')}）"
+
+
+def action_types(raw_rows: list[dict]) -> list[str]:
+    """Insights の actions に出てきた action_type の名前（ログ用。数は出さない）"""
+    names: set[str] = set()
+    for r in raw_rows:
+        for a in r.get("actions") or []:
+            if isinstance(a, dict) and a.get("action_type"):
+                names.add(str(a["action_type"]))
+    return sorted(names)
