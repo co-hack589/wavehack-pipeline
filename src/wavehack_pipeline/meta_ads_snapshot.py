@@ -225,7 +225,7 @@ def collect(get: MetaGet, account_id: str, token: str, today: date, since: str =
 # 日ごとの新しいフォロワー数。end_time の前日を「その日」とする）で取る。
 # どちらも取れなければ None（まとめはその行を出さないだけ）。
 
-IG_API_HOST = "graph.instagram.com"
+IG_API_HOST = "graph.facebook.com"  # IG_ACCESS_TOKEN は Facebook ページのトークン（reel/publish_reels.py と同じ）
 IG_API_VERSION = "v26.0"
 # 前日と、前週の同じ曜日まで（前日から 7 日前まで 8 日分）
 IG_DAYS = 8

@@ -9,7 +9,7 @@
 
 META_ADS_ACCESS_TOKEN・META_AD_ACCOUNT_ID のどちらかが無いときは「未設定」と出して何もしない（成功で終わる）。
 任意: IG_USER_ID・IG_ACCESS_TOKEN（あれば Instagram の日ごとのフォロー数も data["instagram"] に入れる。
-  取れなくても広告の数字は送る）・IG_API_HOST（既定 graph.instagram.com）・IG_API_VERSION（既定 v26.0）
+  取れなくても広告の数字は送る）・IG_API_HOST（既定 graph.facebook.com。IG_ACCESS_TOKEN は Facebook ページのトークン）・IG_API_VERSION（既定 v26.0）
 任意: META_ADS_SINCE（広告開始日 YYYY-MM-DD。既定 2026-12-08）・META_ADS_API_VERSION（既定 v27.0）
 送るキー: meta_ads（POST /admin/snapshot、metrics_snapshots の key ごとに上書き）
 公開リポジトリなので、ログには数字・トークンを出さない（日数・件数だけ）。外部ライブラリ不要。

@@ -272,7 +272,7 @@ class MetaAdsSnapshotTest(unittest.TestCase):
         pages = [PAGE1, PAGE2]
 
         def get(url):
-            if "/insights?" in url and "graph.instagram.com" in url:
+            if "17841400000000000/insights" in url:
                 return self.follows_body(4321)
             return pages.pop(0)
 
@@ -294,7 +294,7 @@ class MetaAdsSnapshotTest(unittest.TestCase):
         pages = [PAGE1, PAGE2]
 
         def get(url):
-            if "graph.instagram.com" in url:
+            if "/1/insights" in url:
                 raise meta.MetaError(400, 10, None, "OAuthException")
             return pages.pop(0)
 
