@@ -134,8 +134,14 @@ class IG:
             raise SystemExit(f"{method} {url.split('?')[0]} -> {e}") from e
 
     def recent_captions(self, limit: int = 50) -> list[str]:
-        d = self._req("GET", f"https://graph.facebook.com/{self.v}/{self.user}/media?fields=caption&limit={limit}")
-        return [m.get("caption") or "" for m in d.get("data", [])]
+        """新しい順に最大 limit 件のキャプション。1ページ（最大100件）で足りなければ paging.next をたどる"""
+        out: list[str] = []
+        url = f"https://graph.facebook.com/{self.v}/{self.user}/media?fields=caption&limit={min(limit, 100)}"
+        while url and len(out) < limit:
+            d = self._req("GET", url)
+            out += [m.get("caption") or "" for m in d.get("data", [])]
+            url = (d.get("paging") or {}).get("next")
+        return out[:limit]
 
     def publish_reel(self, video: Path, text: str, cover_url: str | None = None, wait_sec: int = 600) -> str:
         base = f"https://graph.facebook.com/{self.v}"

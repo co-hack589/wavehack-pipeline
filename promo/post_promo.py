@@ -8,6 +8,8 @@ crosspost: ["facebook", "threads"] を持つ投稿は、Instagram に出した�
 
 after_app_version を持つ投稿は、date 以降で App Store の公開中の版がその版以上になった最初の日に投稿する
 （iTunes lookup API で確認。例: 新機能の紹介リールを、その機能が入った版の公開後に出す）。
+選ぶのは date から AFTER_VERSION_WINDOW_DAYS 日まで。投稿済みかは Instagram の直近 POSTED_LOOKBACK 件のキャプション1行目で見る。
+（2026-12-08: 直近30件だけを見ていたため、投稿数が増えて11月末の2本が30件より古くなり、同じリールを再投稿した）
 """
 from __future__ import annotations
 
@@ -28,6 +30,8 @@ import fb_reels  # noqa: E402
 import threads_posts  # noqa: E402
 
 JST = datetime.timezone(datetime.timedelta(hours=9))
+AFTER_VERSION_WINDOW_DAYS = 30
+POSTED_LOOKBACK = 300  # 30日分の投稿（週次・平日リール各9本＋教育・波レポートなど）より十分多く
 APP_ID = "6793724234"
 
 
@@ -48,6 +52,9 @@ def due(p: dict, today: str) -> bool:
         return p["date"] == today
     if today < p["date"]:
         return False
+    last = datetime.date.fromisoformat(p["date"]) + datetime.timedelta(days=AFTER_VERSION_WINDOW_DAYS)
+    if today > last.isoformat():
+        return False
     live = live_app_version()
     return live is not None and live >= tuple(int(x) for x in p["after_app_version"].split("."))
 
@@ -60,7 +67,7 @@ def main() -> int:
     a = ap.parse_args()
     posts = json.loads((HERE / "schedule.json").read_text(encoding="utf-8"))["posts"]
     ig = IG()
-    posted = {c.split("\n", 1)[0] for c in ig.recent_captions(30)}
+    posted = {c.split("\n", 1)[0] for c in ig.recent_captions(POSTED_LOOKBACK)}
     if a.pick:
         today = datetime.datetime.now(JST).date().isoformat()
         # crosspost を持つ投稿は Instagram に出たあとも選ぶ（Facebook・Threads は各自で投稿済みかを見て二重投稿しない）
