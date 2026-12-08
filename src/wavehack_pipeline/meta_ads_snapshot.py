@@ -321,6 +321,34 @@ def collect_instagram_follows(get: MetaGet, user_id: str, token: str, today: dat
     return {"follows": {}, "source": None, "error": (first_error or "empty")[:120]}
 
 
+def followers_day(now_utc_seconds: float) -> str:
+    """フォロワー数を記録する日。取得時刻（JST）の 9 時間前の日付。
+    翌朝 9 時までに取った値を「その日の終わりの時点」とする（毎朝 8:03 のまとめの直前に取る値が前日の分になる）"""
+    from datetime import datetime, timezone
+    return str(datetime.fromtimestamp(now_utc_seconds + _JST_OFFSET - 9 * 3600, tz=timezone.utc).date())
+
+
+def collect_instagram_followers(get: MetaGet, user_id: str, token: str,
+                                host: str = IG_API_HOST, version: str = IG_API_VERSION) -> int | None:
+    """今のフォロワーの合計（GET /{IG_USER_ID}?fields=followers_count）。取れなければ None（例外は出さない）"""
+    uid = (user_id or "").strip()
+    if not uid.isdigit():
+        return None
+    q = urllib.parse.urlencode({"fields": "followers_count", "access_token": token})
+    try:
+        body = get(f"https://{host}/{version}/{uid}?{q}")
+    except Exception:  # noqa: BLE001
+        return None
+    v = body.get("followers_count")
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        return None
+    try:
+        n = int(float(v))
+    except ValueError:
+        return None
+    return n if n >= 0 else None
+
+
 def describe_instagram(ig: dict | None) -> str:
     """ログ用（日数と取り方だけ。数は出さない）"""
     if not ig:

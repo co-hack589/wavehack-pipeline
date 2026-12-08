@@ -8,7 +8,7 @@
   META_ADS_ACCESS_TOKEN=... META_AD_ACCOUNT_ID=... python3 scripts/meta_ads_snapshot.py --out meta_ads.json
 
 META_ADS_ACCESS_TOKEN・META_AD_ACCOUNT_ID のどちらかが無いときは「未設定」と出して何もしない（成功で終わる）。
-任意: IG_USER_ID・IG_ACCESS_TOKEN（あれば Instagram の日ごとのフォロー数も data["instagram"] に入れる。
+任意: IG_USER_ID・IG_ACCESS_TOKEN（あれば Instagram の日ごとのフォロー数と今のフォロワー数も data["instagram"] に入れる。
   取れなくても広告の数字は送る）・IG_API_HOST（既定 graph.facebook.com。IG_ACCESS_TOKEN は Facebook ページのトークン）・IG_API_VERSION（既定 v26.0）
 任意: META_ADS_SINCE（広告開始日 YYYY-MM-DD。既定 2026-12-08）・META_ADS_API_VERSION（既定 v27.0）
 送るキー: meta_ads（POST /admin/snapshot、metrics_snapshots の key ごとに上書き）
@@ -21,6 +21,7 @@ import importlib.util
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -96,8 +97,20 @@ def main(argv: list[str] | None = None) -> int:
             os.environ.get("IG_API_HOST", "").strip() or meta.IG_API_HOST,
             os.environ.get("IG_API_VERSION", "").strip() or meta.IG_API_VERSION,
         )
+        ig_out: dict = {}
         if ig and ig.get("follows"):
-            data["instagram"] = {"follows": ig["follows"], "source": ig.get("source")}
+            ig_out.update({"follows": ig["follows"], "source": ig.get("source")})
+        followers = meta.collect_instagram_followers(
+            meta.http_get, ig_user, ig_token,
+            os.environ.get("IG_API_HOST", "").strip() or meta.IG_API_HOST,
+            os.environ.get("IG_API_VERSION", "").strip() or meta.IG_API_VERSION,
+        )
+        if followers is not None:
+            # { その日の終わりの時点の日: 数 }。API が前の記録と合わせて日ごとの履歴にする
+            ig_out["followers"] = {meta.followers_day(time.time()): followers}
+        print("Instagram: フォロワー数 " + ("取得" if followers is not None else "取れませんでした"))
+        if ig_out:
+            data["instagram"] = ig_out
     print(meta.describe_instagram(ig))
     print("actions の種類: " + (", ".join(data.get("actionTypes") or []) or "なし"))
 

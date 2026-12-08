@@ -238,6 +238,26 @@ class MetaAdsSnapshotTest(unittest.TestCase):
         self.assertEqual(calls[0]["breakdown"], ["follow_type"])
         self.assertEqual(calls[0]["metric_type"], ["total_value"])
 
+    def test_followers_day(self):
+        # 2026-12-09 08:03 JST（= 12-08 23:03Z）に取った値は 12/8 の終わりの時点
+        self.assertEqual(meta.followers_day(1796771000 - 0), "2026-12-08")
+        self.assertEqual(meta.followers_day(meta.jst_day_bounds(date(2026, 12, 9))[0] + 9 * 3600 - 1), "2026-12-08")
+        self.assertEqual(meta.followers_day(meta.jst_day_bounds(date(2026, 12, 9))[0] + 9 * 3600), "2026-12-09")
+
+    def test_collect_instagram_followers(self):
+        urls = []
+
+        def get(url):
+            urls.append(url)
+            return {"followers_count": 2944}
+
+        self.assertEqual(meta.collect_instagram_followers(get, "17841400000000000", TOKEN), 2944)
+        self.assertIn("fields=followers_count", urls[0])
+        self.assertTrue(urls[0].startswith("https://graph.facebook.com/v26.0/17841400000000000?"))
+        self.assertIsNone(meta.collect_instagram_followers(lambda u: {}, "1", TOKEN))
+        self.assertIsNone(meta.collect_instagram_followers(lambda u: (_ for _ in ()).throw(RuntimeError(u)), "1", TOKEN))
+        self.assertIsNone(meta.collect_instagram_followers(get, "abc", TOKEN))
+
     def test_parse_follows_total(self):
         self.assertEqual(meta.parse_follows_total(self.follows_body("23")), 23)
         self.assertEqual(meta.parse_follows_total({"data": [{"name": "follows_and_unfollows", "total_value": {"value": 0}}]}), 0)
@@ -274,6 +294,8 @@ class MetaAdsSnapshotTest(unittest.TestCase):
         def get(url):
             if "17841400000000000/insights" in url:
                 return self.follows_body(4321)
+            if "/17841400000000000?" in url:
+                return {"followers_count": 2944, "id": "17841400000000000"}
             return pages.pop(0)
 
         with mock.patch.object(cli, "post_snapshot", lambda api, secret, data: sent.append(data)), \
@@ -282,6 +304,8 @@ class MetaAdsSnapshotTest(unittest.TestCase):
             code, out, err = self.run_cli(env, ["--post"], get=get)
         self.assertEqual(code, 0, err)
         self.assertEqual(sent[0]["instagram"]["follows"]["2026-12-15"], 4321)
+        self.assertEqual(list(sent[0]["instagram"]["followers"].values()), [2944])
+        self.assertNotIn("2944", out + err)
         self.assertIn("Instagram: フォロー 8 日分", out)
         self.assertNotIn("4321", out + err)
         self.assertNotIn("IGtoken-not-real", out + err)
@@ -294,7 +318,7 @@ class MetaAdsSnapshotTest(unittest.TestCase):
         pages = [PAGE1, PAGE2]
 
         def get(url):
-            if "/1/insights" in url:
+            if "/v26.0/1/insights" in url or "/v26.0/1?" in url:
                 raise meta.MetaError(400, 10, None, "OAuthException")
             return pages.pop(0)
 
