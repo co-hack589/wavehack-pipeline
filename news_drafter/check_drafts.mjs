@@ -105,7 +105,8 @@ export function checkDraft(d, { materials, facts, published }) {
 
   // 出典は候補から（URL・題・日時は RSS のまま。発表元の名前だけ、PR TIMES 全体のフィードなら会社名を添える）
   const sources = cands.map((c) => ({
-    publisher: c.feed === "prtimes" && topic?.org_name ? `${topic.org_name}（PR TIMES）` : c.publisher,
+    // prtimes-news は PR TIMES のニュース用サイトマップ（wavehack-news Worker、2026-12-12 追加）。全体 RSS と同じ扱い
+    publisher: (c.feed === "prtimes" || c.feed === "prtimes-news") && topic?.org_name ? `${topic.org_name}（PR TIMES）` : c.publisher,
     title: c.title,
     url: c.url,
     published_at: c.published_at ?? null,
@@ -166,6 +167,8 @@ function selftest() {
   assert(ok.ok, JSON.stringify(ok.fail));
   assert(ok.article.sources.length === 1 && ok.article.sources[0].url === materials[0].url, "出典は候補から（LLM の URL は使わない）");
   assert(ok.article.sources[0].publisher === "株式会社JPF（PR TIMES）", "PR TIMES は会社名を添える");
+  const viaSitemap = checkDraft(base, ctx({ materials: materials.map((m) => (m.id === "c1" ? { ...m, feed: "prtimes-news" } : m)) }));
+  assert(viaSitemap.ok && viaSitemap.article.sources[0].publisher === "株式会社JPF（PR TIMES）", "PR TIMES のサイトマップも会社名を添える");
   assert(ok.checks.numbers_unmatched.length === 0, "数字は事実にある");
   assert(!ok.checks.notes.some((x) => x.includes("英語")), "日本語の発表は英語の注記なし");
   const wrongNum = checkDraft({ ...base, body_md: base.body_md + "定員は500人です。" }, ctx());

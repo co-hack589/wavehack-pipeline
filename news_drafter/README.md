@@ -14,7 +14,7 @@ Claude API キーの従量課金は使わない。このリポジトリは公開
 
 1. 収集はクラウド（wavehack-news Worker の Cron、30分ごと）。R2 `news/candidates/index.json` に候補を貯める
 2. Fetch（`run_drafts.sh fetch`）: 候補（直近36時間）と公開済みの一覧を取る（Worker は「読む鍵」NEWS_READER_SECRET。R2 に書く鍵は持たない）
-   - `fetch_sources.py`: 公開済みと同じ出典を除き、発表ページの本文をスクリプトが取る。取ってよいのは prtimes.jp・jma.go.jp だけ
+   - `fetch_sources.py`: 公開済みと同じ出典を除き、発表ページの本文をスクリプトが取る。取ってよいのは prtimes.jp・jma.go.jp・naminori-japan.org・surfrider.jp だけ
      （https、別ドメインへのリダイレクトは取らない）。worldsurfleague.com・jpsa.com はどんな形でも取らない。
      runner から取れない（断られる・時間切れ）ときは落ちずに、題と要約だけを材料にする（ログに `http_403=1` などのコードが出る）
 3. Draft（`run_drafts.sh draft`。このステップが持つ鍵は CLAUDE_CODE_OAUTH_TOKEN だけ）

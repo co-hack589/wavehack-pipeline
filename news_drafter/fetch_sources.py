@@ -20,9 +20,12 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
-# news_plan.md の決めごと: 本文を自動で読むのは規約で報道利用が認められている PR TIMES と気象庁だけ。
-# ISA・NSA・波乗りジャパンは RSS（Worker）で検知するだけにし、本文は人がブラウザで確かめる
-ALLOWED = ("prtimes.jp", "jma.go.jp")
+# 本文を自動で読むドメイン: 規約で報道利用が認められている PR TIMES と気象庁、
+# 利用規約が無く robots.txt で記事ページを許可している団体サイト（波乗りジャパン＝NSA、Surfrider Foundation Japan。
+# news_sources_research.md 2-1・2-6。2026-12-12 追加）。
+# 波乗りジャパンは RSS に本文が無い（content:encoded も空）ので、ここで読まないと材料が題だけになる。
+# ISA は今までどおり RSS（Worker）で検知するだけ（記事ページは確認画面で読めないことが多い）
+ALLOWED = ("prtimes.jp", "jma.go.jp", "naminori-japan.org", "surfrider.jp")
 BLOCKED = ("worldsurfleague.com", "jpsa.com")
 UA = "WaveHackNewsBot/1.0 (+https://wavehack.surf/about)"
 MAX_BYTES = 2 * 1024 * 1024
