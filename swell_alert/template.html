@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Wave Hack Swell Alert Reel</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* うねり速報のリール（swell_alert/swell_job.py が edu/render_edu.render で window.__EDU__ = {ep, narr} を入れて1コマずつ撮る）。
+   波レポートのリール（report_reel/template.html）・パートナー募集のリールと同じ明るいトンマナ。暗い背景・粒・文字の叩きつけは使わない。
+   0秒目から見出しとサイズが見えている（最初の場面は登場アニメなし。背景の写真がゆっくり寄るだけ）。
+   文字は y=270〜1480 に収める。azure 強調は予報スコア 55 以上だけ。
+   1行の中に // コメントを書かない（tests/test_templates.py が構文を確かめる）。 */
+:root{--ink:#071a3a;--azure:#0877f9;--muted:#52627a;--faint:#718096;--line:#dce5ef;--hl:#eef6ff;--low:#b9c6d6;--warn:#c2410c;--warnbg:#fff4ec;
+  --jp:"Zen Kaku Gothic New",sans-serif;--num:"Inter Tight",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+b{font-weight:inherit}
+body{font-synthesis:none}
+body{width:1080px;height:1920px;overflow:hidden;font-family:var(--jp);color:var(--ink);
+  background:linear-gradient(180deg,#cfe8ff 0%,#eef7ff 45%,#ffffff 100%)}
+#bg{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}
+#bg img{position:absolute;left:0;top:0;width:1080px;height:1500px;object-fit:cover;transform-origin:50% 35%}
+#bg .fade{position:absolute;left:0;top:0;width:1080px;height:1920px;
+  background:linear-gradient(180deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,.15) 22%,rgba(242,249,255,.72) 48%,#f2f9ff 72%,#ffffff 100%)}
+.badge{position:absolute;left:90px;top:290px;display:flex;align-items:center;gap:20px}
+.badge .no{height:76px;padding:0 26px;border-radius:999px;background:var(--azure);color:#fff;font:900 36px/76px var(--jp)}
+.badge .ttl{font:900 40px/1.2 var(--jp)}
+.badge .ttl small{display:block;font:700 26px/1 var(--jp);color:var(--azure);letter-spacing:2px;margin-bottom:6px}
+.foot{position:absolute;left:90px;right:90px;top:1420px;display:flex;justify-content:space-between;font:700 24px/1 var(--jp);color:var(--faint)}
+.foot b{font:800 24px/1 var(--num);letter-spacing:5px;color:var(--azure)}
+.scene{position:absolute;left:90px;right:90px;top:410px;height:1000px}
+h2{font:900 64px/1.22 var(--jp);letter-spacing:-2px}
+h2 b{color:var(--azure)}
+h1{font:900 92px/1.2 var(--jp);letter-spacing:-3px}
+h1 b{color:var(--azure)}
+body.photo h1{text-shadow:0 2px 14px rgba(255,255,255,.85)}
+body.photo h1 b{text-shadow:none}
+
+.big{display:inline-flex;align-items:baseline;gap:22px;margin-top:46px;padding:30px 40px;border-radius:36px;background:#fff;
+  border:1px solid var(--line);box-shadow:0 18px 40px rgba(7,28,59,.12)}
+.big .lb{font:900 64px/1 var(--jp)}
+.big .m{font:900 56px/1 var(--num);color:var(--muted)}
+.facts{display:flex;gap:16px;flex-wrap:wrap;margin-top:26px}
+.chip{padding:16px 26px;border-radius:999px;background:#fff;border:2px solid var(--line);font:900 34px/1 var(--jp);color:var(--ink)}
+.chip.warn{background:var(--warnbg);border-color:#fed7aa;color:var(--warn)}
+
+.card{position:absolute;left:0;right:0;top:150px;padding:34px 34px 30px;border-radius:40px;background:#fff;border:1px solid var(--line);
+  box-shadow:0 18px 40px rgba(7,28,59,.10)}
+.card .k{font:800 26px/1 var(--num);letter-spacing:3px;color:var(--azure)}
+.bars{position:relative;height:430px;margin-top:22px;display:flex;align-items:flex-end;gap:10px}
+.bar{flex:1;position:relative;height:100%}
+.bar i{position:absolute;left:0;right:0;bottom:0;border-radius:14px 14px 6px 6px;background:linear-gradient(180deg,#8fc2ff,#2e93ff);transform-origin:50% 100%}
+.bar span{position:absolute;left:-10px;right:-10px;text-align:center;font:800 26px/1 var(--num);color:var(--ink)}
+.bar em{position:absolute;left:-10px;right:-10px;bottom:-44px;text-align:center;font:700 24px/1 var(--num);font-style:normal;color:var(--faint)}
+.oh{position:absolute;left:0;right:0;border-top:3px dashed #fdba74}
+.oh{z-index:2}
+.oh small{position:absolute;left:-6px;top:-18px;padding:6px 12px;border-radius:999px;background:#fff;border:2px solid #fed7aa;font:900 22px/1 var(--jp);color:var(--warn)}
+.scores{display:flex;gap:10px;margin-top:62px}
+.scores b{flex:1;text-align:center;padding:12px 0;border-radius:999px;background:#f1f5f9;font:800 26px/1 var(--num);color:var(--low)}
+.scores b.hl{background:var(--azure);color:#fff}
+.cmp{display:flex;align-items:center;gap:24px;margin-top:34px;padding:26px 30px;border-radius:30px;background:var(--hl)}
+.cmp .k2{font:700 30px/1.3 var(--jp);color:var(--muted)}
+.cmp .v{font:900 54px/1 var(--num)}
+.cmp .v small{font:900 30px var(--jp);margin-left:4px}
+.cmp .ar{font:900 48px/1 var(--num);color:var(--faint)}
+.cmp .v.up{color:var(--azure)}
+
+/* 最初の場面の下半分（0秒目から見えている）: 地図があれば地図、無ければその日の1時間ごとのサイズ */
+.hero{position:absolute;left:0;right:0;top:620px;height:370px;border-radius:40px;overflow:hidden;background:#fff;border:4px solid #fff;box-shadow:0 18px 40px rgba(7,28,59,.12)}
+.hero.map{background:#dff2ff}
+.hero .cap{position:absolute;left:28px;top:24px;padding:12px 22px;border-radius:999px;background:rgba(255,255,255,.92);font:900 28px/1 var(--jp);color:var(--ink);box-shadow:0 4px 12px rgba(7,28,59,.10)}
+.hero .bars{position:absolute;left:30px;right:30px;top:96px;height:200px;margin:0}
+.hero .bar em{bottom:-40px}
+.rows{display:flex;flex-direction:column;gap:18px;margin-top:40px}
+.row{display:flex;align-items:center;gap:20px;padding:26px 30px;border-radius:30px;background:#fff;border:1px solid var(--line);box-shadow:0 10px 26px rgba(7,28,59,.07)}
+.row .n{flex:1;font:900 42px/1.2 var(--jp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .n small{display:block;font:700 28px/1.3 var(--jp);color:var(--muted)}
+.row .s{font:900 70px/1 var(--num);color:var(--ink)}
+.row .s.hl{color:var(--azure)}
+.row .s span{font:900 30px var(--jp);margin-left:2px}
+.hero .in{position:absolute;left:0;top:0;width:968px;height:1060px;transform-origin:0 0}
+.hero img{position:absolute;left:0;top:0;width:968px;height:1060px}
+.hero .dot{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--azure);border:6px solid #fff;box-shadow:0 4px 12px rgba(7,28,59,.25)}
+.hero .lab{position:absolute;font:900 38px/1.1 var(--jp);color:var(--ink);text-shadow:0 0 10px #fff,0 0 10px #fff,0 0 10px #fff;white-space:nowrap}
+.others{margin-top:24px;font:700 34px/1.45 var(--jp);color:var(--muted)}
+.others b{color:var(--ink)}
+
+.box{margin-top:40px;padding:40px 42px;border-radius:40px;background:#fff;border:1px solid var(--line);box-shadow:0 14px 34px rgba(7,28,59,.08);font:700 40px/1.55 var(--jp)}
+.box.warn{background:var(--warnbg);border-color:#fed7aa}
+.box.warn b{color:var(--warn)}
+.box p+p{margin-top:24px}
+.logo{width:200px;height:200px}
+.nh{font:900 76px/1.25 var(--jp);letter-spacing:-2px}.nh b{color:var(--azure)}
+.follow{margin-top:44px;padding:40px 44px;border-radius:40px;background:var(--ink);color:#fff;font:900 54px/1.35 var(--jp)}
+.follow span{display:block;margin-top:12px;font:700 34px/1.4 var(--jp);color:#b9c9de}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div class="badge" id="badge"></div>
+<div id="stage"></div>
+<div class="foot"><span id="src"></span><b>WAVE HACK</b></div>
+<script>
+const R = window.__EDU__;
+const EP = R.ep, S = EP.scenes, A = EP.alert, stage = document.getElementById("stage");
+const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c]));
+document.getElementById("badge").innerHTML = `<div class="no">${esc(EP.badge)}</div><div class="ttl"><small>${esc(EP.series)}</small>${esc(EP.title)}</div>`;
+document.getElementById("src").textContent = EP.source;
+const at = (d, fn) => setTimeout(fn, d);
+const el = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };
+const mount = (h) => { const n = el(h); stage.replaceChildren(n); return n; };
+const fadeIn = (e, d = 0, dy = 30) => e && e.animate([{opacity: 0, transform: `translateY(${dy}px)`}, {opacity: 1, transform: "none"}],
+  {duration: 450, delay: d, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both"});
+
+/* 背景: エリアの写真があれば（週末リールと同じ reel/assets/bg）全体の尺をかけてゆっくり寄る。無ければ明るいグラデーションだけ */
+const bg = document.getElementById("bg");
+if (EP.bg) {
+  bg.innerHTML = `<img src="${esc(EP.bg)}" alt=""><div class="fade"></div>`;
+  document.body.classList.add("photo");
+}
+function kenBurns(total) {
+  const img = bg.querySelector("img");
+  if (img) img.animate([{transform: "scale(1)"}, {transform: "scale(1.08)"}], {duration: total, easing: "linear", fill: "both"});
+}
+
+const T = A.top || {};
+const sc = (v, hl) => `<div class="s${hl ? " hl" : ""}">${esc(v)}<span>点</span></div>`;
+
+/* 地図（週末リールと同じ reel/assets/maps の SVG と投影）。主役の地点だけ名前を出す（近い地点の名前が重ならないように） */
+function mapHtml(w, h) {
+  const pr = EP.map, pts = (A.points || []).filter((p) => p.lat != null);
+  if (!pr || !pts.length) return "";
+  const k = w / 968, X = (lon) => 484 + (lon - pr.cx) * pr.k / pr.span, Y = (lat) => 530 - (lat - pr.cy) / pr.span;
+  const cy = pts.reduce((a, p) => a + Y(p.lat), 0) / pts.length;
+  const oy = Math.max(-(1060 * k - h), Math.min(0, h / 2 - cy * k));
+  const tp = pts[0];
+  const lx = X(tp.lon) < 484 ? X(tp.lon) + 34 : X(tp.lon) - 434;
+  const dots = pts.map((p) => `<div class="dot" style="left:${X(p.lon)}px;top:${Y(p.lat)}px"></div>`).join("") +
+    `<div class="lab" style="left:${lx}px;top:${Y(tp.lat) - 24}px;width:400px;text-align:${X(tp.lon) < 484 ? "left" : "right"}">${esc(tp.name)}</div>`;
+  return `<div class="in" style="transform:translateY(${oy.toFixed(0)}px) scale(${k.toFixed(4)})"><img src="${esc(pr.src)}" alt="">${dots}</div>`;
+}
+function barsHtml(H, top) {
+  return H.map((x) => `<div class="bar"><i style="height:${((x.surf || 0) / top * 100).toFixed(1)}%"></i><span style="bottom:calc(${((x.surf || 0) / top * 100).toFixed(1)}% + 10px)">${(x.surf || 0).toFixed(1)}</span><em>${esc(String(parseInt(x.t, 10)))}</em></div>`).join("");
+}
+function heroHtml() {
+  const m = mapHtml(900, 370);
+  if (m) return `<div class="hero map">${m}<div class="cap">${esc(A.area)}・${esc(A.day)}</div></div>`;
+  const H = A.hourly || [];
+  if (!H.length) return "";
+  const top = Math.max(2.0, ...H.map((x) => x.surf || 0)) * 1.2;
+  return `<div class="hero"><div class="cap">${esc(T.name)}・${esc(A.day)}の1時間ごと（m）</div><div class="bars">${barsHtml(H, top)}</div></div>`;
+}
+
+const SCENES = {
+  open(s, d, first) {
+    const facts = [T.per ? `周期 ${esc(T.per)}秒` : null, T.swell ? `${esc(T.swell)}うねり` : null, A.caution ? "上級者向け" : null]
+      .filter(Boolean).map((c) => `<div class="chip${c === "上級者向け" ? " warn" : ""}">${c}</div>`).join("");
+    const n = mount(`<div class="scene"><h1>${s.h}</h1><div class="big"><div class="lb">${esc(T.size)}</div><div class="m">${esc(T.size_text)}</div></div><div class="facts">${facts}</div>${heroHtml()}</div>`);
+    if (!first) { fadeIn(n.querySelector("h1")); fadeIn(n.querySelector(".big"), 250); fadeIn(n.querySelector(".facts"), 450); fadeIn(n.querySelector(".hero"), 600); }
+    return n;
+  },
+  detail(s) {
+    const H = A.hourly || [];
+    const top = Math.max(2.0, ...H.map((x) => x.surf || 0)) * 1.15;
+    const ohLine = 1.7 <= top ? `<div class="oh" style="bottom:${(1.7 / top * 100).toFixed(1)}%"><small>オーバーヘッド</small></div>` : "";
+    const bars = barsHtml(H, top);
+    const scores = H.map((x) => `<b class="${x.hl ? "hl" : ""}">${esc(x.score)}</b>`).join("");
+    const cmp = (A.kind === "big" && T.base != null && T.h != null)
+      ? `<div class="cmp"><div class="k2">ふだん<br>（直近30日）</div><div class="v">${Number(T.base).toFixed(1)}<small>m</small></div><div class="ar">→</div><div class="k2">この日の<br>予報</div><div class="v up">${Number(T.h).toFixed(1)}<small>m</small></div></div>`
+      : `<div class="cmp"><div class="k2">この日の<br>最高スコア</div><div class="v${T.best_hl ? " up" : ""}">${esc(T.best)}<small>点</small></div><div class="k2">${esc(T.best_time || "")}ごろ</div></div>`;
+    const n = mount(`<div class="scene"><h2>${s.h}</h2><div class="card"><div class="k">WAVE SIZE（m）</div><div class="bars">${ohLine}${bars}</div><div class="scores">${scores}</div>${cmp}</div></div>`);
+    fadeIn(n.querySelector("h2")); fadeIn(n.querySelector(".card"), 150, 30);
+    n.querySelectorAll(".bar i").forEach((b, i) => b.animate([{transform: "scaleY(0)"}, {transform: "scaleY(1)"}], {duration: 600, delay: 300 + i * 45, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both"}));
+    n.querySelectorAll(".bar span").forEach((b, i) => fadeIn(b, 600 + i * 45, 10));
+    fadeIn(n.querySelector(".cmp"), 1200, 16);
+    return n;
+  },
+  list(s) {
+    const rows = (A.points || []).slice(0, 3).map((p) => `<div class="row"><div class="n">${esc(p.name)}<small>${esc(p.size)} ${esc(p.size_text)}・${esc(p.time || "")}ごろ</small></div>${sc(p.best, p.hl)}</div>`).join("");
+    const others = (A.others || []).length ? `<div class="others">ほかにも <b>${A.others.map(esc).join("・")}</b> で大きくなる予報</div>` : "";
+    const n = mount(`<div class="scene"><h2>${s.h}</h2><div class="rows">${rows}</div>${others}</div>`);
+    fadeIn(n.querySelector("h2"));
+    n.querySelectorAll(".row").forEach((r, i) => fadeIn(r, 300 + i * 220, 20));
+    if (others) fadeIn(n.querySelector(".others"), 1000, 16);
+    return n;
+  },
+  care(s) {
+    const warn = A.caution ? `<div class="box warn"><p><b>上級者向けのサイズ</b>です。</p><p>無理をせず、現地で海の様子を見て判断してください。</p></div>` : "";
+    const n = mount(`<div class="scene"><h2>${s.h}</h2>${warn}<div class="box"><p>2〜4日先の予報は、変わることがあります。</p><p><b style="color:var(--azure)">最新の予報はアプリ</b>で確かめてください。</p></div></div>`);
+    fadeIn(n.querySelector("h2"));
+    n.querySelectorAll(".box").forEach((b, i) => fadeIn(b, 300 + i * 350, 20));
+    return n;
+  },
+  next(s) {
+    const n = mount(`<div class="scene" style="top:470px"><svg class="logo" viewBox="14 14 212 212"><defs><linearGradient id="sea" x1="0" y1="30" x2="190" y2="196" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#16D6D6"/><stop offset=".56" stop-color="#087EA4"/><stop offset="1" stop-color="#073B63"/></linearGradient></defs><rect x="24" y="24" width="192" height="192" rx="44" fill="url(#sea)"/><circle cx="164" cy="68" r="16" fill="#ffb000"/><path d="M62 80 L88 146 L120 74 L152 146 L178 80" fill="none" stroke="#FFFDF8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/><path d="M45 170 C75 138 107 200 138 170 C163 144 190 150 220 170" fill="none" stroke="#dff9ff" stroke-width="22" stroke-linecap="round"/></svg>
+      <div class="nh" style="margin-top:40px">${s.h}</div><div class="follow">${s.follow}<span>${s.followSub}</span></div></div>`);
+    fadeIn(n.querySelector(".logo"), 0, 0); fadeIn(n.querySelector(".nh"), 150); fadeIn(n.querySelector(".follow"), 600);
+    return n;
+  },
+};
+
+function play() {
+  const durs = S.map((s, i) => Math.max(s.min || 2600, Math.round((R.narr[i]?.seconds || 3) * 1000) + 600));
+  let t = 0; const starts = [];
+  S.forEach((s, i) => {
+    starts.push(t);
+    const d = durs[i];
+    if (i === 0) { SCENES[s.kind](s, d, true); t += d; return; }
+    at(t, () => {
+      const old = stage.firstChild;
+      if (old) old.animate([{opacity: 1}, {opacity: 0}], {duration: 250, fill: "forwards"});
+      at(250, () => SCENES[s.kind](s, d));
+    });
+    t += d;
+  });
+  kenBurns(t + 600);
+  window.__render = {starts: starts.map((x, i) => (i ? x + 250 : x)), end: t + 600};
+}
+window.startRender = play;
+if (!new URLSearchParams(location.search).has("render")) document.fonts.ready.then(play);
+</script>
+</body>
+</html>

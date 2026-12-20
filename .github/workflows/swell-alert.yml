@@ -1,0 +1,132 @@
+name: swell-alert
+
+# ---------------------------------------------------------------------------
+# うねり速報（不定期）: 2〜4日後に「ふだんより明らかに大きいうねり」か「めったにない良い条件」が来るエリアを
+# 予報の更新のあとに判定し、条件を満たしたときだけ #wave-hack-report にリールのカードを出す（Slack 承認の2段階）。
+#   judge   … R2 dashboard.json・stats/spot_history.json・swell-alerts/state.json → swell_alert/swell_judge.py
+#   dry_run … 候補があれば「候補あり（投稿はしない）」と判定の根拠・キャプション案だけを出す（動画は作らない。
+#             記録は swell-alerts/state-dry.json。本番の記録とは別）
+#   live    … 動画（Gemini TTS Aoede、失敗時 Cloud TTS Autonoe）とカバーを作り R2 swell-alerts/ に置いて、
+#             カード（判定の根拠）→ スレッドに動画 → キャプションと［投稿する］［見送る］
+#   publish … ［投稿する］で wavehack-api が repository_dispatch（swell-alert-publish, client_payload.alert_id）を送る
+#             → Instagram（カバー付き）→ Facebook ページ（FB_REELS_ENABLED）→ スレッドに結果
+# 基準と過去の件数は swell_alert/swell_judge.py・scripts/backtest_swell_alert.py。
+#
+# Variables:
+#   SWELL_ALERT_ENABLED — 定期実行（warmer の trigger=schedule）と publish の停止スイッチ
+#                         未設定・それ以外: 何もしない / 'dry_run': 判定だけ（Slack に候補を出す・投稿しない）/ 'true': 本番
+#                         publish は 'true' のときだけ（カードを出したあとにスイッチを切れば［投稿する］を押しても出さない）
+#   FB_REELS_ENABLED    — 'true' のときだけ Facebook ページにも出す（weekly-reel と共通）
+# 定期実行は Cloudflare Worker wavehack-warmer が daily-update の後（JST 4:47 / 16:47）に workflow_dispatch（trigger=schedule）で起動する。
+#   予定表は warmer の src/dispatch_schedule.ts（この workflow を足す変更は warmer 側で別に入れる）
+# Secrets は weekly-reel / report-reel と同じものだけ。
+# ---------------------------------------------------------------------------
+
+on:
+  repository_dispatch:
+    types: [swell-alert-publish]
+  workflow_dispatch:
+    inputs:
+      trigger:
+        description: '起動の種類（wavehack-warmer が予定時刻に起動するときは schedule。手で動かすときは manual のまま）'
+        type: choice
+        options: [manual, schedule]
+        default: manual
+      mode:
+        description: 'dry_run: 判定だけ（Slack に候補を出す）/ live: 動画とカードを作る（投稿は［投稿する］を押したときだけ）。schedule のときは無視して SWELL_ALERT_ENABLED に従う'
+        type: choice
+        options: [dry_run, live]
+        default: dry_run
+      silent:
+        description: 'ナレーションを無音で代用（Gemini の枠を使わない動作確認用）'
+        type: boolean
+        default: false
+      alert_id:
+        description: '手で投稿をやり直すときだけ（例 20261224-a07）。入れると判定はせず publish だけ動く'
+        type: string
+        default: ''
+
+concurrency:
+  # 判定は1本ずつ（state.json の読み書きが重ならないように）。投稿は速報ごと（二重押しでも後の方は投稿済みを見て止まる）
+  group: swell-alert-${{ github.event.client_payload.alert_id || inputs.alert_id || 'judge' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write  # Workload Identity 連携で Cloud TTS（Gemini 失敗時の代替）を使うため
+
+jobs:
+  judge:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.alert_id == '' &&
+      (inputs.trigger != 'schedule' || vars.SWELL_ALERT_ENABLED == 'true' || vars.SWELL_ALERT_ENABLED == 'dry_run')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MODE: ${{ inputs.trigger == 'schedule' && (vars.SWELL_ALERT_ENABLED == 'true' && 'live' || 'dry_run') || inputs.mode }}
+      SILENT: ${{ inputs.silent && '--silent' || '' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Japanese fonts (web font fallback)
+        if: env.MODE == 'live'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk >/dev/null
+
+      - name: Authenticate to Google Cloud (Text-to-Speech fallback)
+        id: gcp
+        if: env.MODE == 'live' && !inputs.silent
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/231882021295/locations/global/workloadIdentityPools/github/providers/wavehack-pipeline
+          service_account: reel-tts@wavehack-501114.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+
+      - name: Judge (and build the card when live)
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.gcp.outputs.access_token }}
+        run: |
+          echo "mode=$MODE"
+          uv run --with playwright --with imageio-ffmpeg python swell_alert/swell_job.py run --mode "$MODE" $SILENT
+
+      - uses: ./.github/actions/slack-alert
+        if: failure()
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "うねり速報 (swell-alert judge) が失敗しました"
+
+  publish:
+    if: >-
+      (github.event.action == 'swell-alert-publish' || (github.event_name == 'workflow_dispatch' && inputs.alert_id != '')) &&
+      vars.SWELL_ALERT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ALERT_ID: ${{ github.event.client_payload.alert_id || inputs.alert_id }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_API_VERSION: v26.0
+      FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+      FB_REELS_ENABLED: ${{ vars.FB_REELS_ENABLED }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish to Instagram / Facebook
+        # alert_id は env で渡す（式を run に直接埋めない）。swell_job.py が形（YYYYMMDD-aNN[-u]）を確かめる
+        run: python3 swell_alert/swell_job.py publish --alert-id "$ALERT_ID"
+
+      - uses: ./.github/actions/slack-alert
+        if: failure()
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "うねり速報の投稿 (swell-alert publish) が失敗しました（Actions の画面から alert_id を入れて再実行できます）"
