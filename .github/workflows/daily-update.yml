@@ -145,6 +145,25 @@ jobs:
           token: ${{ secrets.SLACK_BOT_TOKEN }}
           text: "予報の配信は済みましたが、日ごとの要約アーカイブ（R2 archive/daily/）の更新に失敗しました。再実行するか、backfill_daily_archive.py で後から作り直せます"
 
+      # スポットページの「最近の波（予報スコアの記録）」の集計（R2 stats/spot_history.json）。
+      # 要約アーカイブの確定日だけから作る。フロントの /spots/[id] が SSR で読む（10分のメモリキャッシュ）。
+      # 失敗しても前回の集計が残るだけ（フロントは as_of の日付を出すので古さは画面で分かる）。job は落とさない。
+      - name: Update spot history stats
+        id: spot_history
+        if: steps.archive.outcome == 'success'
+        continue-on-error: true
+        run: python3 scripts/update_spot_history.py --store r2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Notify spot history failure
+        if: steps.spot_history.outcome == 'failure'
+        uses: ./.github/actions/slack-alert
+        with:
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          text: "予報の配信は済みましたが、スポットページの集計（R2 stats/spot_history.json）の更新に失敗しました。前回の集計がそのまま表示されます。再実行で直ります"
+
       - name: Wait for Render redeploy
         if: steps.push_data.outputs.changed == 'true'
         run: |
