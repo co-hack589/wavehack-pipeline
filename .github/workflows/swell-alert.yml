@@ -9,6 +9,7 @@ name: swell-alert
 #   live    … 動画（Gemini TTS Aoede、失敗時 Cloud TTS Autonoe）とカバーを作り R2 swell-alerts/ に置いて、
 #             カード（判定の根拠）→ スレッドに動画 → キャプションと［投稿する］［見送る］
 #   publish … ［投稿する］で wavehack-api が repository_dispatch（swell-alert-publish, client_payload.alert_id）を送る
+#             （id が -a9N のものは連休の波予想 holiday-reel.yml のボタン。こちらでは受けない）
 #             → Instagram（カバー付き）→ Facebook ページ（FB_REELS_ENABLED）→ スレッドに結果
 # 基準と過去の件数は swell_alert/swell_judge.py・scripts/backtest_swell_alert.py。
 #
@@ -105,6 +106,7 @@ jobs:
   publish:
     if: >-
       (github.event.action == 'swell-alert-publish' || (github.event_name == 'workflow_dispatch' && inputs.alert_id != '')) &&
+      !contains(github.event.client_payload.alert_id || inputs.alert_id, '-a9') &&
       vars.SWELL_ALERT_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
