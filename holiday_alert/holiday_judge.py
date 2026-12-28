@@ -72,6 +72,17 @@ def editions_for(cfg: dict, today: date, key: Optional[str] = None) -> list[dict
     return [e for e in eds if e.get("enabled", True) and date.fromisoformat(e["publish"]) == today]
 
 
+def editions_covering(cfg: dict, days: Iterable[date]) -> list[dict]:
+    """days のどれかを予想する enabled な版（木曜の週末リールとの重なりを見るとき）。"""
+    want = {d.isoformat() for d in days}
+    return [e for e in cfg.get("editions", []) if e.get("enabled", True) and want & set(e.get("days", []))]
+
+
+def weekend_switch(cfg: dict, saturday: date) -> list[dict]:
+    """木曜の週末リール（saturday の土日）を連休版に切り替える週なら、その連休版。空なら木曜リールを出す。"""
+    return editions_covering(cfg, [saturday, saturday + timedelta(days=1)])
+
+
 def deadline_of(ed: dict) -> datetime:
     if ed.get("deadline"):
         return datetime.fromisoformat(ed["deadline"]).replace(tzinfo=JST)

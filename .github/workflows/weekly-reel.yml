@@ -20,6 +20,10 @@ name: weekly-reel
 #   THREADS_WEEKLY_ENABLED — 'true' のときだけ週次リールを Threads にも投稿（2026-12-01 から既定オフ: 9本連投が Threads では逆効果のため。edu-series は THREADS_ENABLED）
 #   THREADS_WEEKLY_TEXT_ENABLED — 'true' のときだけ、同じ内容を Threads に地点ごとのテキストで出す（threads-text-1〜3。既定オフ）
 #
+# 連休版への切り替え: 土日のどちらかが holiday_alert/holidays.json の enabled な版の days に入る週は、
+#   build の「Holiday switch」step で対象を空にして投稿しない（hold / publish も動かない）。#wave-hack-report に週1回だけ知らせる。
+#   手動実行で force=true なら重なっても出す。Threads テキスト（既定オフ）はこの切り替えを見ない。
+#
 # Threads テキスト（social/threads_weekly.py）: リールの build とは別ジョブで、同じ build_reel_data.py の出力から
 #   地点ごとに1投稿（9本）を木曜 17:00 JST から40分おき（〜22:20）に出す。build（動画生成）の完了を待たないので
 #   動画の失敗や遅れに左右されない。1ジョブ6時間の上限があるため、待ちが持ち時間を超えたら次のジョブ
@@ -68,6 +72,10 @@ on:
         description: 'ナレーションを無音で代用（Gemini の枠を使わない動作確認用。投稿はされない）'
         type: boolean
         default: false
+      force:
+        description: '連休版と重なる週でも週末リールを出す（ふだんは重なる週は止まる。holidays.json が正本）'
+        type: boolean
+        default: false
 
 concurrency:
   group: weekly-reel
@@ -112,19 +120,47 @@ jobs:
       - name: Build weekend data
         run: uv run --extra social python reel/build_reel_data.py --dashboard "$WORK/dashboard.json" --out "$WORK/reel_data.json"
 
+      - name: Holiday switch (連休版と重なる週は投稿しない)
+        # 土日のどちらかが holidays.json の enabled な版の days に入る週は、連休版に切り替える（木曜リールは投稿しない）。
+        # 見るのは投稿するとき（PUBLISH=true）だけ。手動の force=true なら重なっても出す。予報データの生成（上の step）は止めない
+        id: switch
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          sat=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["saturday"])' "$WORK/reel_data.json")
+          keys=$(uv run --extra social python holiday_alert/weekly_switch.py check --saturday "$sat")
+          if [ "$PUBLISH" = "true" ] && [ -n "$keys" ] && [ "$FORCE" != "true" ]; then
+            echo "連休版と重なるので今週の週末リールは投稿しない: $keys"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "週末リールを出す（重なる連休版: ${keys:-なし}${FORCE:+ / force=$FORCE}）"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "saturday=$sat" >> "$GITHUB_OUTPUT"
+
+      - name: Notify holiday switch (#wave-hack-report、週に1回)
+        if: steps.switch.outputs.skip == 'true'
+        continue-on-error: true  # 知らせが失敗しても投稿を止めることは変えない
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+        run: uv run --extra social python holiday_alert/weekly_switch.py notify --saturday ${{ steps.switch.outputs.saturday }}
+
       - name: Pick points not yet posted this week
         id: pending
         env:
           POINTS: ${{ inputs.points }}
+          SKIP: ${{ steps.switch.outputs.skip }}
         run: |
-          if [ "$PUBLISH" = "true" ]; then
+          if [ "$SKIP" = "true" ]; then
+            names=""
+          elif [ "$PUBLISH" = "true" ]; then
             names=$(python3 reel/publish_reels.py --data "$WORK/reel_data.json" --pending $POINTS)
           elif [ -n "$POINTS" ]; then
             names="$POINTS"
           else
             names=$(python3 -c 'import json,sys; print(" ".join(p["name"] for p in json.load(open(sys.argv[1]))["points"]))' "$WORK/reel_data.json")
           fi
-          echo "対象: ${names:-なし（今週分は投稿済み）}"
+          echo "対象: ${names:-なし（今週分は投稿済み、または連休版に切り替え）}"
           echo "names=$names" >> "$GITHUB_OUTPUT"
           echo "saturday=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["saturday"])' "$WORK/reel_data.json")" >> "$GITHUB_OUTPUT"
 
