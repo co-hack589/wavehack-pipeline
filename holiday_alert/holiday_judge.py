@@ -43,7 +43,7 @@ J = _load("swell_judge", "swell_alert/swell_judge.py")
 daily_archive = J.daily_archive
 
 CONFIG = HERE / "holidays.json"
-MIN_SHOW = 15            # エリアのおすすめでも、これ未満の点（ほぼ波なし・荒れ）は画面に出さない
+MIN_SHOW = 30            # これ未満の点のエリアは画面・キャプションに出さない（12/30 竹田さん: 26点・23点が並んでいたため 15→30）
 TOP_FOR_DAY = 5          # multi: 日の良し悪しを比べるときに使う上位エリアの数
 IDEAL_M = 1.1            # 同じ点のときに近い方を選ぶサイズ
 BEGINNER_MIN_M = 0.3
@@ -364,7 +364,7 @@ def judge(ed: dict, dashboard: dict, *, weather: Optional[dict[str, dict]] = Non
     best_day = max(strength, key=lambda k: (strength[k], -date.fromisoformat(k).toordinal())) if strength else None
     top = (picks.get(best_day) or [None])[0] if best_day else None
     bd = date.fromisoformat(best_day) if best_day else days[0]
-    excl = [p["name"] for p in picks.get(best_day, [])[:3]]
+    excl = [p["name"] for p in picks.get(best_day, [])]  # 一覧に出る地点とは別の地点を初心者向けにする
     al.update(picks=picks, strength=strength, best_day=best_day, top=top,
               beginner=beginner_pick(grouped[bd], areas, bd, exclude=excl))
     if ed["style"] == "multi":
