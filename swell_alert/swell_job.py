@@ -244,20 +244,15 @@ def do_publish(alert_id: str, *, work: Path | None = None, now: datetime | None 
     if not r2_get(meta["video_key"], video):
         raise SystemExit(f"R2 から動画を取れませんでした: {meta['video_key']}")
     caption, head = meta["caption"], SC.head_line(meta["alert"])
+    # 同じファイルは何度送っても ProcessingFailedError になることがある（12/30 乗り納めで発生）。
+    # 波レポートと同じく、変換し直した版（-alt.mp4）と交互に送る edu/publish_edu.publish を使う
+    r2_get(meta["video_key"].replace(".mp4", "-alt.mp4"), video.with_name(video.stem + "-alt.mp4"))  # 無くてもよい
+    import publish_edu
     ig = IG()
-    media_id = None
-    for attempt in (1, 2):
-        if head in {c.split("\n", 1)[0] for c in ig.recent_captions(20)}:
-            media_id = "posted"  # 応答だけ失敗して実は公開済み
-            break
-        try:
-            media_id = ig.publish_reel(video, caption, meta.get("cover_url"))
-            break
-        except SystemExit as e:
-            print(f"Instagram 投稿失敗（{attempt}/2）:", str(e)[:300], flush=True)
-            if attempt == 2:
-                raise
-            time.sleep(120)
+    if head in {c.split("\n", 1)[0] for c in ig.recent_captions(20)}:
+        media_id = "posted"  # 応答だけ失敗して実は公開済み
+    else:
+        media_id = publish_edu.publish(ig, video, caption, 300, waits=(60, 180, 300))
     fb = fb_reels.crosspost(video, caption)
     meta.update(status="published", ig_media_id=media_id, fb_video_id=fb,
                 published_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
