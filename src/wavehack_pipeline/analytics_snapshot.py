@@ -2,7 +2,7 @@
 
 GitHub Actions（.github/workflows/analytics-snapshot.yml）から scripts/analytics_snapshot.py 経由で呼ぶ。
 Mac の wavehack-admin-collector/collect.py と同じ形の ga4 / gsc に加えて、
-記事（/news/*・/guide/*）の閲覧状況 articles と、サイト全体の検索流入 search を作る。
+記事（/news/*・/guide/*・/howto/*）の閲覧状況 articles と、サイト全体の検索流入 search を作る。
 
 - Google への問い合わせは関数（ga4_run / gsc_run）を外から渡す。テストでは応答の例を返す関数を渡す
 - 外部ライブラリ不要（urllib だけ）
@@ -22,8 +22,8 @@ GA4_PROPERTY = "properties/544235918"
 # サービスアカウントは URL プレフィックスのプロパティにだけ追加してある（sc-domain は無し）
 GSC_SITE = "https://wavehack.surf/"
 
-ARTICLE_RE = r"/(news|guide)/[^/?#]+/?"
-_ARTICLE_PATH = re.compile(r"^/(news|guide)/([^/?#]+)/?$")
+ARTICLE_RE = r"/(news|guide|howto)/[^/?#]+/?"
+_ARTICLE_PATH = re.compile(r"^/(news|guide|howto)/([^/?#]+)/?$")
 # 指名検索。GSC の検索語は小文字になっている。RE2
 BRAND_RE = r"wave ?hack|ウ[ェエ][ーイ]?ブ ?ハック"
 CTA_EVENTS = ["news_cta_click", "guide_cta_click"]
@@ -45,7 +45,7 @@ GscRun = Callable[[dict], dict]  # {name: body} -> {name: rows}
 # ---- 小物 ------------------------------------------------------------------
 
 def article_path(path: str) -> str | None:
-    """/news/slug・/guide/slug（末尾スラッシュ・クエリ・フルURL可）を /news/slug に揃える。記事でなければ None"""
+    """/news/slug・/guide/slug・/howto/slug（末尾スラッシュ・クエリ・フルURL可）を /news/slug に揃える。記事でなければ None"""
     if not path:
         return None
     if path.startswith("http"):
@@ -190,7 +190,7 @@ def gsc_requests(today: date) -> dict[str, dict]:
     r = gsc_range(today)
     s, e = str(r["start"]), str(r["end"])
     article = {"dimensionFilterGroups": [{"filters": [
-        {"dimension": "page", "operator": "includingRegex", "expression": r"/(news|guide)/[^/?#]+"}]}]}
+        {"dimension": "page", "operator": "includingRegex", "expression": r"/(news|guide|howto)/[^/?#]+"}]}]}
     return {
         # Mac の collect.py と同じ（gsc キー）
         "daily": {"startDate": s, "endDate": e, "dimensions": ["date"], "rowLimit": 100},
